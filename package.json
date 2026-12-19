@@ -1,0 +1,12 @@
+{
+  "name": "coffee-container-immersive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Visite 3D temps réel du Coffee Container avec notes persistantes",
+  "scripts": {
+    "dev": "python3 -m http.server 4173 --bind 0.0.0.0",
+    "check": "node --check js/main.js && node --check js/scene/environment.js && node --check js/scene/coffeeContainer.js && node --check js/scene/textures.js && node --check js/controls/playerController.js && node --check js/systems/paperSystem.js && node --check js/systems/audioSystem.js && node --check js/ui/hudManager.js",
+    "test": "node tests/scene-smoke.mjs"
+  }
+}
