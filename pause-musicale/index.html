@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="fr" data-theme="douce">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#160a24">
+  <meta name="description" content="Pause Musicale — une petite expérience douce et interactive : choisis ton mood, écoute de la musique, joue, et crée ta carte à partager. Zéro réponse obligatoire.">
+  <title>Pause Musicale 🎧 — ta petite pause</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600;1,9..144,800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+  <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+
+  <header class="topbar">
+    <a class="brand" href="#accueil" aria-label="Pause Musicale, retour à l’accueil">
+      <span class="brand-disc" aria-hidden="true">🎧</span>
+      <span><strong>Pause Musicale</strong><small>ta petite pause, à ton rythme</small></span>
+    </a>
+    <div class="topbar-actions">
+      <a class="heart-chip" href="#surprise" aria-label="Voir le petit mot final et tes cœurs récoltés">❤️ <span data-heart-count>0</span></a>
+      <button class="calm-btn" id="motion-toggle" type="button" aria-pressed="false" title="Couper les animations">🌙 <span>Calme</span></button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ══════════ 01 · ACCUEIL ══════════ -->
+    <section id="accueil" class="hero" aria-labelledby="hero-title">
+      <p class="pill" id="daily-pill">✨ Nouveau jour, nouvelle vibe</p>
+
+      <div class="hero-vinyl" aria-hidden="true">
+        <span class="vinyl"><span class="vinyl-label">🎵</span></span>
+      </div>
+
+      <h1 id="hero-title">Ta pause<br><em>musicale</em> 🎧</h1>
+      <p class="daily-message" id="daily-message">Aujourd’hui, ta pause c’est : une musique, un petit sourire, zéro obligation.</p>
+      <p class="lead">Ici, rien à répondre. Clique, écoute, joue — ou pars quand tu veux.<br>C’est fait exactement pour ça.</p>
+
+      <div class="chip-row" aria-label="Ce qui t’attend ici">
+        <span class="chip">🎵 4 musiques</span>
+        <span class="chip">🎮 3 mini-jeux</span>
+        <span class="chip">💌 1 surprise</span>
+        <span class="chip chip-accent">✅ 0 réponse obligatoire</span>
+      </div>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#mood">Commencer la pause <span aria-hidden="true">→</span></a>
+        <button class="btn btn-ghost" id="quick-btn" type="button">⚡ J’ai juste 20 secondes</button>
+      </div>
+      <p class="tiny-note">20 secondes ou 20 minutes… c’est toi qui choisis. Aucun son ne se lance tout seul, promis.</p>
+
+      <div class="daily-card">
+        <span class="daily-label">☀️ La musique du jour</span>
+        <strong id="daily-song">Body &amp; Soul — Joeboy</strong>
+        <button class="btn btn-small" id="daily-listen" type="button">▶ Écouter</button>
+      </div>
+    </section>
+
+    <!-- ══════════ 02 · MOOD ══════════ -->
+    <section id="mood" class="panel" aria-labelledby="mood-title">
+      <div class="section-head">
+        <span class="step">01</span>
+        <div>
+          <h2 id="mood-title">C’est quoi ton mood ?</h2>
+          <p>Choisis en un clic. Toute la page change de couleur avec toi.</p>
+        </div>
+      </div>
+
+      <div class="mood-grid" role="group" aria-label="Choisir un mood">
+        <button class="mood-card" type="button" data-mood="douce" aria-pressed="true">
+          <span class="mood-emoji" aria-hidden="true">🌙</span><strong>Douce</strong><small>mode câlin musical</small>
+        </button>
+        <button class="mood-card" type="button" data-mood="groove" aria-pressed="false">
+          <span class="mood-emoji" aria-hidden="true">🎸</span><strong>Groove</strong><small>envie de bouger la tête</small>
+        </button>
+        <button class="mood-card" type="button" data-mood="chill" aria-pressed="false">
+          <span class="mood-emoji" aria-hidden="true">😌</span><strong>Chill</strong><small>petit sourire en coin</small>
+        </button>
+        <button class="mood-card" type="button" data-mood="reveuse" aria-pressed="false">
+          <span class="mood-emoji" aria-hidden="true">✨</span><strong>Rêveuse</strong><small>la tête dans les étoiles</small>
+        </button>
+      </div>
+
+      <div class="mood-result" id="mood-result">
+        <span class="mood-result-emoji" id="mood-result-emoji" aria-hidden="true">🌙</span>
+        <div>
+          <h3 id="mood-result-title">Mode douceur activé</h3>
+          <p id="mood-result-text">Parfait pour une pause tout en douceur.</p>
+          <p class="mood-reco">🎧 Ta musique pour ce mood : <strong id="mood-song">Body &amp; Soul — Joeboy</strong></p>
+        </div>
+        <button class="btn btn-small" id="mood-listen" type="button">▶ Écouter</button>
+      </div>
+    </section>
+
+    <!-- ══════════ 03 · JUKEBOX ══════════ -->
+    <section id="musique" class="panel" aria-labelledby="music-title">
+      <div class="section-head">
+        <span class="step">02</span>
+        <div>
+          <h2 id="music-title">Le jukebox 🎵</h2>
+          <p>Quatre musiques choisies avec soin. Tape sur ▶, la musique s’ouvre juste ici.</p>
+        </div>
+      </div>
+
+      <div class="filter-row" role="group" aria-label="Filtrer les musiques par mood">
+        <button class="filter-chip is-active" type="button" data-filter="toutes" aria-pressed="true">Toutes</button>
+        <button class="filter-chip" type="button" data-filter="douce" aria-pressed="false">🌙 Douceur</button>
+        <button class="filter-chip" type="button" data-filter="groove" aria-pressed="false">🎸 Groove</button>
+        <button class="filter-chip" type="button" data-filter="chill" aria-pressed="false">😌 Chill</button>
+        <button class="filter-chip" type="button" data-filter="reveuse" aria-pressed="false">✨ Rêveuse</button>
+      </div>
+
+      <div class="player" id="player">
+        <div class="player-placeholder" id="player-placeholder">
+          <span class="player-disc" aria-hidden="true">🎧</span>
+          <p><strong>Choisis une musique</strong><br>elle apparaîtra ici, et seulement quand tu cliques.</p>
+        </div>
+        <div class="player-frame" id="player-frame" hidden></div>
+        <div class="now-playing">
+          <span class="equalizer" id="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <div>
+            <strong id="now-title">Aucune musique pour l’instant</strong>
+            <small id="now-artist">Choisis une musique ci-dessous pour commencer 🎧</small>
+          </div>
+          <button class="player-close" id="close-player" type="button" aria-label="Fermer le lecteur" hidden>✕</button>
+        </div>
+      </div>
+
+      <div class="track-list">
+        <article class="track-card" data-track="body-soul" data-mood="douce">
+          <div class="cover cover-body-soul" aria-hidden="true"><span class="cover-vinyl"></span><span class="cover-emoji">💛</span></div>
+          <div class="track-info">
+            <span class="tag">🌙 Douceur</span>
+            <h3>Body &amp; Soul</h3>
+            <p class="artist">Joeboy</p>
+            <p class="desc">La chaleur d’une voix douce qui dit « je reste là ». Parfaite en mode pause câlin.</p>
+            <div class="track-actions">
+              <button class="btn btn-small play-btn" type="button" data-play="body-soul">▶ Écouter ici</button>
+              <a class="btn btn-small btn-ghost" href="https://www.youtube.com/watch?v=pHyvA3hYnV8" target="_blank" rel="noopener">YouTube ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="track-card" data-track="rhythm-blues" data-mood="groove">
+          <div class="cover cover-rhythm" aria-hidden="true"><span class="cover-vinyl"></span><span class="cover-emoji">🎸</span></div>
+          <div class="track-info">
+            <span class="tag">🎸 Groove</span>
+            <h3>Rhythm &amp; Blues</h3>
+            <p class="artist">Ayra Starr</p>
+            <p class="desc">Un groove doux et élégant qui donne envie de danser… en douceur, sans se lever du canapé.</p>
+            <div class="track-actions">
+              <button class="btn btn-small play-btn" type="button" data-play="rhythm-blues">▶ Écouter ici</button>
+              <a class="btn btn-small btn-ghost" href="https://www.youtube.com/watch?v=liicBNoMs8Y" target="_blank" rel="noopener">YouTube ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="track-card" data-track="oh-no" data-mood="chill">
+          <div class="cover cover-ohno" aria-hidden="true"><span class="cover-vinyl"></span><span class="cover-emoji">😅</span></div>
+          <div class="track-info">
+            <span class="tag">😌 Chill</span>
+            <h3>Oh No</h3>
+            <p class="artist">Oberz ft. FOLA</p>
+            <p class="desc">Le « oh no » qui fait sourire : quelqu’un qui a couru partout, puis qui s’ouvre enfin. Vibe honnête et légère.</p>
+            <div class="track-actions">
+              <button class="btn btn-small play-btn" type="button" data-play="oh-no">▶ Écouter ici</button>
+              <a class="btn btn-small btn-ghost" href="https://www.youtube.com/watch?v=CrqCBehuPKE" target="_blank" rel="noopener">YouTube ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="track-card" data-track="waf" data-mood="reveuse">
+          <div class="cover cover-waf" aria-hidden="true"><span class="cover-vinyl"></span><span class="cover-emoji">✨</span></div>
+          <div class="track-info">
+            <span class="tag">✨ Rêveuse</span>
+            <h3>waf</h3>
+            <p class="artist">FOLA</p>
+            <p class="desc">Trois petites lettres, une grande ambiance. Pour les moments où la tête part dans les étoiles.</p>
+            <div class="track-actions">
+              <button class="btn btn-small play-btn" type="button" data-play="waf">▶ Écouter ici</button>
+              <a class="btn btn-small btn-ghost" href="https://www.youtube.com/watch?v=rqJHT0uwI10" target="_blank" rel="noopener">YouTube ↗</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <p class="tiny-note">Les musiques appartiennent à leurs artistes : ici, elles s’écoutent via les lecteurs officiels YouTube. 🎧</p>
+    </section>
+
+    <!-- ══════════ 04 · MINI-JEUX ══════════ -->
+    <section id="jeux" class="panel" aria-labelledby="games-title">
+      <div class="section-head">
+        <span class="step">03</span>
+        <div>
+          <h2 id="games-title">Mini-jeux sans pression 🎮</h2>
+          <p>Aucun mauvais résultat, aucun chrono qui stresse. On joue, on rit, on rejoue si l’envie revient.</p>
+        </div>
+      </div>
+
+      <!-- Jeu A : vibe du jour -->
+      <article class="game-card" aria-labelledby="vibe-title">
+        <div class="game-head">
+          <h3 id="vibe-title">✨ Ta vibe du jour</h3>
+          <span class="best" id="vibe-best" hidden></span>
+        </div>
+        <div id="vibe-box">
+          <p class="game-question" id="vibe-question">Ton matin ressemble plutôt à…</p>
+          <div class="game-options" id="vibe-options"></div>
+        </div>
+        <div class="game-result" id="vibe-result" hidden>
+          <span class="game-result-emoji" id="vibe-result-emoji">🌙</span>
+          <h4 id="vibe-result-title">Vibe douce</h4>
+          <p id="vibe-result-text"></p>
+          <p class="mood-reco">🎧 À écouter avec ça : <strong id="vibe-result-song"></strong></p>
+          <div class="track-actions">
+            <button class="btn btn-small" id="vibe-listen" type="button">▶ Écouter</button>
+            <button class="btn btn-small btn-ghost" id="vibe-restart" type="button">↺ Rejouer</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Jeu B : attrape les cœurs -->
+      <article class="game-card" aria-labelledby="catch-title">
+        <div class="game-head">
+          <h3 id="catch-title">❤️ Attrape les cœurs</h3>
+          <span class="best" id="catch-best" hidden></span>
+        </div>
+        <p class="game-desc">Cinq cœurs se cachent dans la boîte. Tape dessus quand ils apparaissent. Prends ton temps, il n’y a rien à perdre.</p>
+        <div class="catch-area" id="catch-area">
+          <p class="catch-placeholder" id="catch-placeholder">Les cœurs sont timides au début… ils se montrent quand tu cliques sur « Commencer » 💛</p>
+        </div>
+        <div class="catch-row">
+          <div class="catch-dots" id="catch-dots" aria-label="Cœurs attrapés">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <button class="btn btn-small" id="catch-start" type="button">Commencer</button>
+        </div>
+        <p class="game-feedback" id="catch-msg" aria-live="polite"></p>
+      </article>
+
+      <!-- Jeu C : devine la musique -->
+      <article class="game-card" aria-labelledby="blind-title">
+        <div class="game-head">
+          <h3 id="blind-title">🎵 Devine la musique</h3>
+          <span class="best" id="blind-best" hidden></span>
+        </div>
+        <div id="blind-box">
+          <p class="blind-progress" id="blind-progress">Musique 1/4</p>
+          <div class="blind-clue" id="blind-clue" aria-hidden="true">💛 🫀 ✨</div>
+          <p class="game-desc" id="blind-hint"></p>
+          <div class="game-options blind-options" id="blind-options"></div>
+          <p class="game-feedback" id="blind-feedback" aria-live="polite"></p>
+          <button class="btn btn-small" id="blind-next" type="button" hidden>Suivant →</button>
+        </div>
+        <div class="game-result" id="blind-result" hidden>
+          <span class="game-result-emoji">🎧</span>
+          <h4 id="blind-result-title">C’est fini !</h4>
+          <p id="blind-result-text"></p>
+          <button class="btn btn-small btn-ghost" id="blind-restart" type="button">↺ Rejouer</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- ══════════ 05 · CARTE À PARTAGER ══════════ -->
+    <section id="carte" class="panel" aria-labelledby="share-title">
+      <div class="section-head">
+        <span class="step">04</span>
+        <div>
+          <h2 id="share-title">Ta carte à partager 💌</h2>
+          <p>Crée ta petite carte du jour, puis partage-la en story… ou garde-la juste pour toi. Rien ne se publie tout seul.</p>
+        </div>
+      </div>
+
+      <div class="share-card-preview" id="share-card" data-card-style="sunset">
+        <span class="share-brand">🎧 PAUSE MUSICALE</span>
+        <span class="share-heart" aria-hidden="true">💛</span>
+        <h3>Ma pause du jour</h3>
+        <p class="share-mood" id="card-mood-label">🌙 Mood : Douce</p>
+        <p class="share-song" id="card-song-label">Body &amp; Soul — Joeboy</p>
+        <p class="share-phrase" id="card-phrase-label">20 secondes de musique, zéro pression.</p>
+        <p class="share-date" id="card-date"></p>
+        <span class="share-foot">clique · écoute · souris</span>
+      </div>
+
+      <div class="share-controls">
+        <label class="field">
+          <span>🎵 La musique de ta carte</span>
+          <select id="card-song"></select>
+        </label>
+        <label class="field">
+          <span>🌙 Ton mood</span>
+          <select id="card-mood">
+            <option value="douce">🌙 Douce</option>
+            <option value="groove">🎸 Groove</option>
+            <option value="chill">😌 Chill</option>
+            <option value="reveuse">✨ Rêveuse</option>
+          </select>
+        </label>
+
+        <div class="field">
+          <span>🎨 Le style de la carte</span>
+          <div class="style-row" role="group" aria-label="Style de la carte">
+            <button class="style-btn is-active" type="button" data-card-style-value="sunset" aria-pressed="true"><span class="swatch swatch-sunset" aria-hidden="true"></span>Coucher de soleil</button>
+            <button class="style-btn" type="button" data-card-style-value="nuit" aria-pressed="false"><span class="swatch swatch-nuit" aria-hidden="true"></span>Nuit étoilée</button>
+            <button class="style-btn" type="button" data-card-style-value="oasis" aria-pressed="false"><span class="swatch swatch-oasis" aria-hidden="true"></span>Oasis</button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>✍️ Ton petit mot (optionnel)</span>
+          <input id="card-text" type="text" maxlength="42" placeholder="ex : ma pause du jour 🎧" autocomplete="off">
+        </label>
+
+        <div class="cta-row">
+          <button class="btn btn-primary" id="share-btn" type="button">Partager ↗</button>
+          <button class="btn btn-ghost" id="download-btn" type="button">⬇ Télécharger la carte</button>
+          <button class="btn btn-ghost" id="copy-link-btn" type="button">🔗 Copier le lien</button>
+        </div>
+        <p class="tiny-note">Story, statut ou juste ta galerie : la carte est à toi. Si tu préfères juste mettre un ❤️ quelque part, ça marche aussi très bien.</p>
+      </div>
+    </section>
+
+    <!-- ══════════ 06 · SURPRISE ══════════ -->
+    <section id="surprise" class="panel" aria-labelledby="final-title">
+      <div class="section-head">
+        <span class="step">05</span>
+        <div>
+          <h2 id="final-title">Un petit mot pour finir 💌</h2>
+          <p>La dernière étape. La plus courte, promis.</p>
+        </div>
+      </div>
+
+      <button class="envelope" id="envelope" type="button" aria-expanded="false" aria-controls="letter">
+        <span class="envelope-body" aria-hidden="true">
+          <span class="envelope-flap"></span>
+          <span class="envelope-seal">💛</span>
+        </span>
+        <span class="envelope-label" id="envelope-label">Tape pour ouvrir ton enveloppe</span>
+      </button>
+
+      <div class="letter" id="letter">
+        <p>Merci d’être passée par ici.</p>
+        <p>Cette petite pause a été faite avec soin — pour un sourire, un moment de musique, et rien d’autre.</p>
+        <p><strong>Aucune réponse n’est attendue.</strong> Si tu as souri une seconde, la mission est réussie. 🎧</p>
+        <p class="letter-sign">— fait avec de la musique et de bonnes intentions 💛</p>
+        <div class="cta-row">
+          <button class="btn btn-primary" id="heart-storm" type="button">Encore des cœurs ❤️</button>
+          <a class="btn btn-ghost" href="#accueil">↺ Revoir la pause</a>
+        </div>
+      </div>
+
+      <p class="hearts-counter">Cœurs récoltés ici : <strong data-heart-count>0</strong> ❤️<br><small>(ils sont gardés sur ton téléphone, pour que la pause se souvienne de toi)</small></p>
+    </section>
+
+    <footer class="footer">
+      <p class="footer-title">🎧 Pause Musicale</p>
+      <p>Fait pour sourire, pas pour forcer une réponse.<br>Reviens quand tu veux : chaque jour apporte sa vibe.</p>
+      <p class="footer-credits">Musiques : <a href="https://www.youtube.com/watch?v=pHyvA3hYnV8" target="_blank" rel="noopener">Joeboy</a> · <a href="https://www.youtube.com/watch?v=liicBNoMs8Y" target="_blank" rel="noopener">Ayra Starr</a> · <a href="https://www.youtube.com/watch?v=CrqCBehuPKE" target="_blank" rel="noopener">Oberz ft. FOLA</a> · <a href="https://www.youtube.com/watch?v=rqJHT0uwI10" target="_blank" rel="noopener">FOLA</a><br>Écoutées via les lecteurs officiels YouTube.</p>
+    </footer>
+  </main>
+
+  <!-- Mini-lecteur -->
+  <div class="miniplayer" id="miniplayer" hidden>
+    <span class="mini-disc" aria-hidden="true">🎵</span>
+    <div class="mini-info">
+      <strong id="mini-title">Body &amp; Soul</strong>
+      <small id="mini-artist">Joeboy</small>
+    </div>
+    <button class="btn btn-small" id="mini-open" type="button">Voir le lecteur</button>
+    <button class="mini-close" id="mini-close" type="button" aria-label="Fermer le mini-lecteur">✕</button>
+  </div>
+
+  <!-- Navigation basse -->
+  <nav class="bottom-nav" aria-label="Aller à une partie de la pause">
+    <a href="#accueil" data-nav="accueil"><span aria-hidden="true">🏠</span>Accueil</a>
+    <a href="#mood" data-nav="mood"><span aria-hidden="true">🌙</span>Mood</a>
+    <a href="#musique" data-nav="musique"><span aria-hidden="true">🎵</span>Musique</a>
+    <a href="#jeux" data-nav="jeux"><span aria-hidden="true">🎮</span>Jeux</a>
+    <a href="#carte" data-nav="carte"><span aria-hidden="true">💌</span>Carte</a>
+    <a href="#surprise" data-nav="surprise"><span aria-hidden="true">💛</span>Fin</a>
+  </nav>
+
+  <!-- Mode 20 secondes -->
+  <dialog class="quick-dialog" id="quick-dialog" aria-labelledby="quick-title">
+    <form method="dialog" class="quick-card">
+      <button class="dialog-close" value="close" aria-label="Fermer">✕</button>
+      <span class="quick-emoji" aria-hidden="true">⚡</span>
+      <h2 id="quick-title">Ta pause express</h2>
+      <p id="quick-phrase">20 secondes, promis.</p>
+      <p class="mood-reco">🎧 Musique surprise : <strong id="quick-song"></strong></p>
+      <div class="cta-row">
+        <button class="btn btn-primary" id="quick-listen" type="button">▶ Écouter</button>
+        <button class="btn btn-ghost" value="close">C’est tout, merci 💛</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
