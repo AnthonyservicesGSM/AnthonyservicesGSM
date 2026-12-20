@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#160a24">
+  <meta name="description" content="SoundTrip — un voyage musical plein écran en 4 chansons et 4 mondes. Tape, écoute, voyage, puis garde ta chanson préférée pour ta story.">
+  <title>SoundTrip 🎬 — Ton voyage en 4 chansons</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600;1,9..144,800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-world="body-soul">
+  <!-- Fond animé du monde en cours -->
+  <canvas id="scene-canvas" aria-hidden="true"></canvas>
+  <div class="world-glow" aria-hidden="true"></div>
+
+  <!-- Barres de progression façon story -->
+  <header class="story-ui">
+    <div class="story-bars" role="group" aria-label="Les 4 chansons du voyage et le final">
+      <button class="story-bar" type="button" data-goto="0" aria-label="Aller à la première chanson"><span class="story-fill"></span></button>
+      <button class="story-bar" type="button" data-goto="1" aria-label="Aller à la deuxième chanson"><span class="story-fill"></span></button>
+      <button class="story-bar" type="button" data-goto="2" aria-label="Aller à la troisième chanson"><span class="story-fill"></span></button>
+      <button class="story-bar" type="button" data-goto="3" aria-label="Aller à la quatrième chanson"><span class="story-fill"></span></button>
+      <button class="story-bar" type="button" data-goto="4" aria-label="Aller au final"><span class="story-fill"></span></button>
+    </div>
+    <div class="story-top-row">
+      <span class="brand">🎬 <strong>SoundTrip</strong></span>
+      <button class="calm-btn" id="calm-toggle" type="button" aria-pressed="false" title="Couper les animations">🌙 <span>Calme</span></button>
+    </div>
+  </header>
+
+  <!-- Scène -->
+  <main class="stage" id="stage">
+    <!-- Scènes chansons -->
+    <section class="scene-content" id="song-scene" aria-labelledby="scene-title">
+      <p class="scene-kicker" id="scene-kicker">Monde 1 · Douceur dorée</p>
+      <h1 class="scene-title" id="scene-title">Body <em>&amp; Soul</em></h1>
+      <p class="scene-artist" id="scene-artist">Joeboy</p>
+      <p class="scene-phrase" id="scene-phrase"></p>
+      <p class="scene-hint" id="scene-hint">🎧 Tape sur ▶ en bas pour l’écouter</p>
+    </section>
+
+    <!-- Final : ta chanson préférée -->
+    <section class="finale" id="finale" aria-labelledby="finale-title" hidden>
+      <p class="scene-kicker">💛 Le final du voyage</p>
+      <h2 class="finale-title" id="finale-title">Laquelle a fait<br><em>battre ton cœur</em> ?</h2>
+      <p class="finale-sub">Tape sur un cœur pour garder ta chanson préférée.</p>
+
+      <div class="fav-grid" id="fav-grid" role="group" aria-label="Choisir ta chanson préférée"></div>
+
+      <div class="fav-result" id="fav-result" hidden>
+        <div class="fav-card" id="fav-card">
+          <span class="fav-card-brand">🎬 SOUNDTRIP</span>
+          <span class="fav-card-heart" aria-hidden="true">💛</span>
+          <p class="fav-card-label">Ma chanson préférée du voyage</p>
+          <p class="fav-card-title" id="fav-card-title"></p>
+          <p class="fav-card-artist" id="fav-card-artist"></p>
+          <p class="fav-card-line" id="fav-card-line"></p>
+          <p class="fav-card-date" id="fav-card-date"></p>
+        </div>
+        <div class="fav-actions">
+          <button class="btn btn-primary" id="fav-download" type="button">⬇ Image pour ma story</button>
+          <button class="btn btn-ghost" id="fav-share" type="button">Partager ↗</button>
+          <button class="btn btn-ghost" id="fav-listen" type="button">▶ Réécouter</button>
+          <button class="btn btn-ghost" id="fav-restart" type="button">↺ Revoir le voyage</button>
+        </div>
+        <p class="finale-note">L’image 9:16 se télécharge sur ton téléphone — story, statut, ou juste pour toi. 💌</p>
+      </div>
+    </section>
+
+    <!-- Flèches de navigation -->
+    <button class="nav-arrow nav-prev" id="prev-scene" type="button" aria-label="Chanson précédente">‹</button>
+    <button class="nav-arrow nav-next" id="next-scene" type="button" aria-label="Chanson suivante">›</button>
+  </main>
+
+  <!-- Lecteur intégré -->
+  <section class="player-card" id="player-card" aria-label="Lecteur de musique">
+    <div class="yt-screen">
+      <div id="yt-player"></div>
+      <button class="yt-fallback" id="yt-fallback" type="button">
+        <span class="yt-fallback-play" aria-hidden="true">▶</span>
+        <span id="yt-fallback-label">Écouter la musique</span>
+      </button>
+    </div>
+    <div class="player-main">
+      <div class="track-meta">
+        <span class="mini-disc" id="mini-disc" aria-hidden="true">🎵</span>
+        <div>
+          <strong id="track-title">Body &amp; Soul</strong>
+          <small id="track-artist">Joeboy</small>
+        </div>
+        <a class="yt-link" id="yt-link" href="https://www.youtube.com/watch?v=pHyvA3hYnV8" target="_blank" rel="noopener" title="Ouvrir sur YouTube">YouTube ↗</a>
+      </div>
+      <div class="controls-row">
+        <button class="ctl-btn" id="prev-track" type="button" aria-label="Chanson précédente">⏮</button>
+        <button class="play-btn" id="play-btn" type="button" aria-label="Écouter ou mettre en pause"><span id="play-icon">▶</span></button>
+        <button class="ctl-btn" id="next-track" type="button" aria-label="Chanson suivante">⏭</button>
+        <span class="controls-hint" id="controls-hint">téléchargement du lecteur…</span>
+      </div>
+      <div class="progress-row">
+        <span class="time" id="time-cur">0:00</span>
+        <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="Avancer dans la musique">
+        <span class="time" id="time-dur">0:00</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Écran d’entrée -->
+  <div class="entry" id="entry">
+    <div class="entry-disc-wrap" aria-hidden="true">
+      <span class="entry-disc"><span class="entry-disc-label">🎵</span></span>
+    </div>
+    <p class="entry-kicker">🎬 Une expérience plein écran</p>
+    <h2 class="entry-title">4 chansons.<br><em>4 mondes.</em></h2>
+    <p class="entry-text">Quelqu’un a imaginé ce petit voyage pour te faire sourire, avec quatre musiques choisies une à une. Pas un site à lire : tu tapes, tu écoutes, tu voyages.</p>
+    <button class="btn btn-primary btn-big" id="start-btn" type="button">Commencer le voyage ▶</button>
+    <p class="entry-note">Environ 2 minutes — ou plus, si une chanson te plaît. Tu peux partir quand tu veux, c’est ton voyage.</p>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
