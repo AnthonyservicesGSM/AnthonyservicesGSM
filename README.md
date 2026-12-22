@@ -51,6 +51,10 @@ Chaque mot est rendu sur une texture Canvas haute résolution et enregistré dan
 
 Le modèle 3D est assemblé à l'échelle métrique, directement dans Three.js, avec matières PBR, textures générées, ombres PCF douces et rendu ACES Filmic. Le mouvement utilise accélération/décélération, petites oscillations de caméra, raycasting et collisions AABB ; aucune bibliothèque physique distante n'est nécessaire. Les détails répétitifs du terrain sont instanciés pour réduire les appels de dessin. Les performances réelles dépendent du GPU et du navigateur de l'appareil.
 
+## VESAL — Minuit au Salon 🎄
+
+Le Salon de Noël de Teddy en 3D (Partie 1 : salon témoin, sapin, chat, compte à rebours 2027), dans [`vesal/`](vesal/). [Visiter](https://anthonyservicesgsm.github.io/AnthonyservicesGSM/vesal/) · [Guide](vesal/README.md) · Mode test final : ajouter `?test=1`
+
 ## Le Salon des Neiges
 
 Salon de Noël en 3D avec compte à rebours, dans [`salon-des-neiges/`](salon-des-neiges/). [Visiter](https://anthonyservicesgsm.github.io/AnthonyservicesGSM/salon-des-neiges/) · [Guide](salon-des-neiges/LISEZMOI.md)
