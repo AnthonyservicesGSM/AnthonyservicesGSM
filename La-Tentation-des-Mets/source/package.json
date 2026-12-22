@@ -1,0 +1,27 @@
+{
+  "name": "la-tentation-des-mets",
+  "private": true,
+  "type": "module",
+  "description": "Construction du site La Tentation des Mets",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build": "node construire.mjs",
+    "modele": "node glb.mjs",
+    "images": "node images.mjs",
+    "captures": "node captures.mjs",
+    "essais": "node essais.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@sparticuz/chromium": "158.0.1",
+    "esbuild": "0.28.2",
+    "meshoptimizer": "1.3.0",
+    "puppeteer-core": "26.3.0",
+    "sharp": "0.35.6",
+    "three": "0.171.0"
+  }
+}
