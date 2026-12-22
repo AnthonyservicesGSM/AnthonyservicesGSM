@@ -1,0 +1,64 @@
+MINUIT AU SALON : CRÉDITS ET LICENCES
+
+Modèles 3D : Poly Haven, licence CC0 (domaine public)
+  sofa_03 : https://polyhaven.com/a/sofa_03
+  ArmChair_01 : https://polyhaven.com/a/ArmChair_01
+  gothic_coffee_table : https://polyhaven.com/a/gothic_coffee_table
+  ClassicConsole_01 : https://polyhaven.com/a/ClassicConsole_01
+  vintage_cabinet_01 : https://polyhaven.com/a/vintage_cabinet_01
+  side_table_tall_01 : https://polyhaven.com/a/side_table_tall_01
+  fancy_picture_frame_01 : https://polyhaven.com/a/fancy_picture_frame_01
+  fancy_picture_frame_02 : https://polyhaven.com/a/fancy_picture_frame_02
+  hanging_picture_frame_03 : https://polyhaven.com/a/hanging_picture_frame_03
+  ornate_mirror_01 : https://polyhaven.com/a/ornate_mirror_01
+  Chandelier_02 : https://polyhaven.com/a/Chandelier_02
+  brass_candleholders : https://polyhaven.com/a/brass_candleholders
+  modern_ceiling_lamp_01 : https://polyhaven.com/a/modern_ceiling_lamp_01
+  potted_plant_01 : https://polyhaven.com/a/potted_plant_01
+  potted_plant_02 : https://polyhaven.com/a/potted_plant_02
+  wicker_basket_01 : https://polyhaven.com/a/wicker_basket_01
+  wooden_bucket_02 : https://polyhaven.com/a/wooden_bucket_02
+  vintage_grandfather_clock_01 : https://polyhaven.com/a/vintage_grandfather_clock_01
+  electric_stove : https://polyhaven.com/a/electric_stove
+  vintage_electric_kettle : https://polyhaven.com/a/vintage_electric_kettle
+  tea_set_01 : https://polyhaven.com/a/tea_set_01
+  strawberry_chocolate_cake : https://polyhaven.com/a/strawberry_chocolate_cake
+  brass_pot_01 : https://polyhaven.com/a/brass_pot_01
+  wooden_cutting_board : https://polyhaven.com/a/wooden_cutting_board
+  croissant : https://polyhaven.com/a/croissant
+  book_encyclopedia_set_01 : https://polyhaven.com/a/book_encyclopedia_set_01
+  fir_sapling_medium : https://polyhaven.com/a/fir_sapling_medium
+
+Textures : Poly Haven, licence CC0
+  wood_floor : https://polyhaven.com/a/wood_floor
+  brick_wall_001 : https://polyhaven.com/a/brick_wall_001
+  oak_veneer_01 : https://polyhaven.com/a/oak_veneer_01
+  beige_wall_001 : https://polyhaven.com/a/beige_wall_001
+  velour_velvet : https://polyhaven.com/a/velour_velvet
+  fabric_pattern_07 : https://polyhaven.com/a/fabric_pattern_07
+  curly_teddy_natural : https://polyhaven.com/a/curly_teddy_natural
+  snow_02 : https://polyhaven.com/a/snow_02
+  interior_tiles : https://polyhaven.com/a/interior_tiles
+
+Lumière d’environnement (HDRI) : Poly Haven, licence CC0
+  anniversary_lounge : https://polyhaven.com/a/anniversary_lounge
+
+Copies utilisées : dépôts GitHub https://github.com/zuujis-cc0 (polyhaven-models-furniture, polyhaven-models-decor-and-art, polyhaven-models-lighting, polyhaven-models-nature-5, polyhaven-models-containers-and-storage, polyhaven-models-electronics-and-appliances, polyhaven-models-food-and-kitchen, polyhaven-models-office-and-stationery, polyhaven-textures-wood-3, polyhaven-textures-brick-and-block, polyhaven-textures-wood-2, polyhaven-textures-concrete, polyhaven-textures-textiles-and-leather-2, polyhaven-textures-textiles-and-leather, polyhaven-textures-ground-and-terrain-5, polyhaven-textures-ceramic, polyhaven-hdris-interiors, polyhaven-models-nature)
+
+Personnage : Quaternius, « Animated Men », licence CC0
+  https://quaternius.com/
+  copie utilisée : https://github.com/beep2bleep/FreeAssetsByKenneyNLandQuaternius
+
+Polices : SIL Open Font License 1.1
+  Marcellus (Astigmatic) : https://fonts.google.com/specimen/Marcellus
+  Cinzel (Natanael Gama) : https://fonts.google.com/specimen/Cinzel
+  Figtree (Erik Kennedy) : https://fonts.google.com/specimen/Figtree
+
+Programmes
+  three.js (MIT) : https://threejs.org
+  Rapier (Apache 2.0) : https://rapier.rs
+  postprocessing (Zlib) : https://github.com/pmndrs/postprocessing
+  N8AO (CC0) : https://github.com/N8python/n8ao
+  Basis Universal (Apache 2.0) : https://github.com/BinomialLLC/basis_universal
+
+Sapin, train, cheminée, paysage, décorations, sons et logo : créés pour ce projet.
