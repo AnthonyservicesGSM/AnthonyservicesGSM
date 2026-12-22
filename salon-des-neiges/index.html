@@ -16,10 +16,10 @@
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <script type="module" crossorigin src="./app/index-qFZ0G83T.js"></script>
-  <link rel="modulepreload" crossorigin href="./app/three-B1ofrrWU.js">
+  <script type="module" crossorigin src="./app/index-56EvzZyK.js"></script>
+  <link rel="modulepreload" crossorigin href="./app/three-v691ynTE.js">
   <link rel="modulepreload" crossorigin href="./app/rapier-CKC5f6tm.js">
-  <link rel="stylesheet" crossorigin href="./app/index-BIfZD5tU.css">
+  <link rel="stylesheet" crossorigin href="./app/index-B-NBeq_3.css">
 </head>
 <body>
   <canvas id="scene" aria-label="Salon de Noël en trois dimensions" tabindex="-1"></canvas>
@@ -55,13 +55,18 @@
       <form id="entry-form" autocomplete="off">
         <label for="name">Votre prénom</label>
         <input id="name" name="name" type="text" maxlength="16" required autocapitalize="words" autocomplete="given-name" spellcheck="false" enterkeyhint="go" />
-        <button type="submit">Entrer</button>
+        <button type="submit">Choisir mon avatar</button>
       </form>
       <div id="loading" hidden>
         <div class="bar" role="progressbar" aria-label="Chargement du salon" aria-valuemin="0" aria-valuemax="100"><i></i></div>
         <p id="loading-text"></p>
       </div>
       <div id="failure" role="alert" hidden><p></p><button type="button">Réessayer</button></div>
+    </div>
+    <div id="fitting" hidden>
+      <div id="stage" tabindex="0" role="img" aria-label="Votre avatar. Faites glisser, ou utilisez les flèches, pour le tourner."></div>
+      <section id="fitting-sheet" class="sheet" aria-label="Avatar"></section>
+      <p id="fitting-note" role="status" aria-live="polite"></p>
     </div>
   </main>
   <noscript>Ce salon en 3D a besoin de JavaScript pour s’afficher.</noscript>

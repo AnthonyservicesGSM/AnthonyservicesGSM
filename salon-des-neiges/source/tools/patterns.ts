@@ -26,21 +26,3 @@ export function rugSvg(): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${N}" height="${N}" viewBox="0 0 ${N} ${N}">${s}</svg>`;
 }
 
-/** Tuile 512 : bandes jacquard ; v=0 en haut de l'épaule. */
-export function sweaterSvg(): string {
-  const base = '#8f2027';
-  let s = `<rect width="512" height="512" fill="${base}"/>`;
-  const px = (x: number, y: number, c: string, w = 8, h = 8) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
-  for (let x = 0; x < 512; x += 16) for (let y = 0; y < 512; y += 32) s += px(x + (y % 64 ? 8 : 0), y, '#a33138', 4, 6);
-  const band = (y: number) => {
-    s += `<rect y="${y}" width="512" height="112" fill="${P.cream}"/>`;
-    for (let x = 0; x < 512; x += 16) s += px(x, y + 8, P.green) + px(x + 8, y + 16, P.green) + px(x, y + 96, P.green) + px(x + 8, y + 88, P.green);
-    for (let x = 32; x < 512; x += 64) s += flake(x, y + 56, 0.46, base);
-  };
-  band(72);
-  band(328);
-  // mailles
-  for (let y = 0; y < 512; y += 8) s += `<rect y="${y}" width="512" height="1.4" fill="#000" opacity=".16"/>`;
-  for (let x = 0; x < 512; x += 8) s += `<rect x="${x}" width="1" height="512" fill="#000" opacity=".1"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">${s}</svg>`;
-}

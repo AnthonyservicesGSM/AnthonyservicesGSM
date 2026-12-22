@@ -4,6 +4,10 @@ Un salon de Noël en 3D : le feu, le sapin qui se décore chaque jour, vos vœux
 
 **Adresse du site : https://anthonyservicesgsm.github.io/AnthonyservicesGSM/salon-des-neiges/**
 
+## Votre avatar
+
+À la première visite : votre prénom, puis Femme ou Homme, le teint, les cheveux, le haut, le short, les chaussures, ou la combinaison grand froid. Faites glisser l'avatar pour le tourner. Aux visites suivantes, « Continuer » vous ramène directement au salon. Pour changer de tenue plus tard : Réglages, Garde-robe.
+
 ## Se déplacer
 
 | | Téléphone | Ordinateur | Manette |
@@ -22,7 +26,7 @@ Approchez-vous d'un objet : son panneau s'ouvre tout seul. Il se ferme avec la c
 Ajoutez `?test=1` à la fin de l'adresse :
 https://anthonyservicesgsm.github.io/AnthonyservicesGSM/salon-des-neiges/?test=1
 
-Un petit panneau apparaît. « −15 s » vous place 15 secondes avant minuit ; « Vraie heure » revient à la normale. Les vœux écrits pendant le test sont conservés.
+Un petit panneau apparaît. « −15 s » vous place 15 secondes avant minuit ; « Vraie heure » revient à la normale ; Prendre, Poser, Boire et Caresser montrent les gestes de l'avatar. Les vœux écrits pendant le test sont conservés.
 
 ## Où sont gardés les vœux
 
@@ -68,7 +72,7 @@ salon-des-neiges/
     src/main.ts            démarrage
     src/salon.ts           assemble tout, règles du salon et final
     src/world/             monde : plan, maison, feu, baie, compte à rebours, décor
-    src/player/            joueur et caméra
+    src/player/            avatars, garde-robe, joueur et caméra
     src/tree/              sapin, train, feux d'artifice
     src/core/              horloge, vœux, mémoire, commandes, collisions, qualité, sons
     src/ui/                panneaux, réglages, mode test
@@ -83,5 +87,6 @@ Pour déplacer un meuble, tout part de `src/world/layout.ts` : les collisions et
 ## Pour les parties 2 et 3
 
 - Nouvel objet utilisable : un appel à `near.add({ id, name, distance, target, panel })` dans `src/salon.ts`.
-- Nouveau personnage : une classe qui respecte l'interface `Avatar` de `src/player/player.ts`.
+- Vêtements et coiffures : la liste est dans `src/player/wardrobe.ts`, leur fabrication dans `tools/build-avatars.ts` (`npm run assets:avatars`, environ une minute).
+- Faire faire un geste à l'avatar : `this.player.gesture('pick' | 'put' | 'drink' | 'stroke')` dans `src/salon.ts`.
 - Emplacements déjà réservés dans `src/world/layout.ts` : panier et litière du chat, piano et banc.

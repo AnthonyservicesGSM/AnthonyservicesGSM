@@ -16,7 +16,7 @@
     "assets:sources": "bash tools/fetch-sources.sh",
     "assets:textures": "node tools/build-textures.ts",
     "assets:house": "node tools/build-house.ts",
-    "assets:player": "node tools/build-player.ts"
+    "assets:avatars": "node tools/build-avatars.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.19.3",

@@ -6,6 +6,8 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 const BASE = new URL('media/', document.baseURI).href;
+/** Deux nouveaux essais si le réseau flanche. */
+const again = <T>(job: () => Promise<T>, n = 2): Promise<T> => job().catch((e) => (n > 0 ? new Promise<void>((r) => setTimeout(r, 900)).then(() => again(job, n - 1)) : Promise.reject(e)));
 export class Assets {
   private ktx: KTX2Loader;
   private gltf: GLTFLoader;
@@ -21,10 +23,26 @@ export class Assets {
   /** Compte une tâche dans la barre d'avancement ; un nouvel essai si le réseau flanche. */
   track<T>(weight: number, job: () => Promise<T>): Promise<T> {
     this.total += weight;
-    const retry = (n: number): Promise<T> => job().catch((e) => (n > 0 ? new Promise<void>((r) => setTimeout(r, 900)).then(() => retry(n - 1)) : Promise.reject(e)));
-    return retry(2).then((r) => { this.done += weight; this.onProgress(this.done / this.total); return r; });
+    return again(job).then((r) => { this.done += weight; this.onProgress(this.done / this.total); return r; });
   }
-  model = (file: string, weight: number): Promise<GLTF> => this.track(weight, () => this.gltf.loadAsync(BASE + file));
+  model = (file: string, weight: number): Promise<GLTF> => this.track(weight, () => this.glb(file));
+  /** hors barre d'avancement : avatars et vêtements, chargés à la demande */
+  glb = (file: string): Promise<GLTF> => again(() => this.gltf.loadAsync(BASE + file));
+  cloth(name: string): Promise<THREE.Texture> {
+    const key = `avatar/${name}`;
+    let p = this.cache.get(key);
+    if (!p) {
+      p = again(async () => {
+        const t: THREE.Texture = await this.ktx.loadAsync(`${BASE}${key}.ktx2`);
+        t.colorSpace = name.endsWith('-nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      });
+      p.catch(() => this.cache.delete(key));
+      this.cache.set(key, p);
+    }
+    return p;
+  }
   hdr = (file: string): Promise<THREE.DataTexture> => this.track(1, () => new HDRLoader().loadAsync(BASE + file));
   image = (file: string, srgb = true): Promise<THREE.Texture> => this.track(1, async () => {
     const t = await new THREE.TextureLoader().loadAsync(BASE + file);

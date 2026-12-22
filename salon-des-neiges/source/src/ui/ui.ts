@@ -3,6 +3,7 @@ import type { Action, Key, PanelView } from '../core/proximity.ts';
 import { NAME_MAX, cleanName, type Quality, type Settings } from '../core/store.ts';
 import { CARD_COLORS, WISH_MAX, cleanText, type Wish } from '../core/wishes.ts';
 import type { Split } from '../core/clock.ts';
+import { DEFAULT_LOOK, GENDERS, SKINS, SLOTS_OF, SLOT_KEYS, SLOT_NAMES, type Look } from '../player/wardrobe.ts';
 import { ICONS, KEYS } from './icons.ts';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -30,7 +31,31 @@ export type MenuActions = {
   clearAll: () => Promise<void>;
   level: () => string;
   persistent: () => boolean;
+  /** la caméra passe devant l'avatar pendant l'essayage */
+  fitting: (on: boolean) => void;
 };
+type Tab = 'image' | 'tenue' | 'son' | 'date' | 'memoire';
+/** La cabine d'essayage de l'accueil. */
+export type Fitting = { start: () => void; stop: () => void; show: (l: Look) => Promise<void> };
+
+/** Tous les choix de l'avatar ; chaque appui est appliqué aussitôt. */
+function wardrobe(look: Look, change: (l: Look) => void) {
+  const box = el('div', { class: 'wardrobe' });
+  const put = (l: Look) => { look = l; draw(); change(l); };
+  const seg = (id: string, label: string, list: readonly { id: string; label: string }[], value: string, set: (id: string) => void) => el('div', { class: 'field' }, el('span', { id: `w-${id}` }, label),
+    el('div', { class: 'seg', role: 'group', 'aria-labelledby': `w-${id}` }, ...list.map((o) => el('button', { type: 'button', 'data-k': `${id}-${o.id}`, 'aria-pressed': String(o.id === value), click: () => { if (o.id !== value) set(o.id); } }, o.label))));
+  const draw = () => {
+    const kept = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.k : undefined, g = look.gender, o = look[g];
+    const skins = el('fieldset', { class: 'swatches', 'aria-label': 'Teint' }, ...SKINS.map((s) => el('label', { title: s.label },
+      el('input', { type: 'radio', name: 'skin', 'data-k': `skin-${s.id}`, 'aria-label': s.label, checked: s.id === look.skin, change: () => put({ ...look, skin: s.id }) }), el('i', { style: `--c:${s.swatch}` }))));
+    const slots = SLOT_KEYS.filter((s) => !look.suit || s === 'hair').map((s) => seg(s, SLOT_NAMES[s], SLOTS_OF[s][g], o[s], (id) => put({ ...look, [g]: { ...o, [s]: id } })));
+    slots.splice(1, 0, seg('suit', 'Tenue', [{ id: 'non', label: 'Salon' }, { id: 'oui', label: 'Grand froid' }], look.suit ? 'oui' : 'non', (id) => put({ ...look, suit: id === 'oui' })));
+    box.replaceChildren(el('div', { class: 'who' }, seg('gender', 'Avatar', GENDERS.map((id) => ({ id, label: id === 'femme' ? 'Femme' : 'Homme' })), g, (id) => put({ ...look, gender: id as Look['gender'] })), el('div', { class: 'field' }, el('span', {}, 'Teint'), skins)), ...slots);
+    if (kept) box.querySelector<HTMLElement>(`[data-k="${kept}"]`)?.focus();
+  };
+  draw();
+  return box;
+}
 export class UI {
   readonly pads = {} as Record<Key, HTMLElement>;
   readonly stick = $('#stick');
@@ -63,19 +88,45 @@ export class UI {
   hideHelp() { $('#keys').classList.add('gone'); }
 
   /* ------------------------------------------------------------ accueil */
-  entry(name: string, enter: (name: string) => void) {
-    const input = $<HTMLInputElement>('#name');
+  /**
+   * Première visite : prénom, puis avatar. Au retour : « Continuer », avec
+   * l'avatar enregistré, ou une nouvelle tenue.
+   */
+  entry(saved: { name: string; look: Look | null }, cabin: Fitting, enter: (name: string, look: Look) => void) {
+    const input = $<HTMLInputElement>('#name'), root = $('#entry'), form = $('#entry-form'), sheet = $('#fitting-sheet'), note = $('#fitting-note');
+    let name = saved.name, look = saved.look ?? DEFAULT_LOOK, wait = 0;
+    const show = () => {
+      clearTimeout(wait);
+      wait = window.setTimeout(() => { note.textContent = 'La tenue arrive…'; }, 350);
+      const mine = look;
+      cabin.show(mine).then(() => { if (mine === look) { clearTimeout(wait); note.textContent = ''; } }, () => { if (mine === look) { clearTimeout(wait); note.textContent = 'La tenue n’a pas pu se charger. Vérifiez votre connexion, puis choisissez-la à nouveau.'; } });
+    };
+    const go = () => {
+      clearTimeout(wait); cabin.stop();
+      root.classList.remove('fitting'); $('#fitting').hidden = true; $('.entry-in').hidden = false;
+      form.hidden = true; $('#loading').hidden = false;
+      enter(name, look);
+    };
+    const step = (title: string, body: Node[], actions: Node[]) => {
+      root.classList.add('fitting'); $('.entry-in').hidden = true; $('#fitting').hidden = false;
+      sheet.replaceChildren(el('h2', { tabindex: -1 }, title), el('div', { class: 'body' }, ...body), el('div', { class: 'acts' }, ...actions));
+      cabin.start(); show();
+      sheet.querySelector('h2')!.focus({ preventScroll: true });
+    };
+    const button = (label: string, run: () => void, main = false) => el('button', { type: 'button', class: main ? 'main' : '', click: run }, label);
+    const choose = () => step('Votre avatar', [wardrobe(look, (l) => { look = l; show(); })], [button('Entrer dans le salon', go, true)]);
+    const ask = () => { cabin.stop(); root.classList.remove('fitting'); $('#fitting').hidden = true; $('.entry-in').hidden = false; form.hidden = false; input.focus(); };
     input.value = name; input.maxLength = NAME_MAX;
     input.addEventListener('input', () => input.setCustomValidity(cleanName(input.value) ? '' : 'Écrivez votre prénom (1 à 16 caractères).'));
-    $('#entry-form').addEventListener('submit', (e) => {
+    form.addEventListener('submit', (e) => {
       e.preventDefault();
       const n = cleanName(input.value);
       if (!n) { input.setCustomValidity('Écrivez votre prénom (1 à 16 caractères).'); input.reportValidity(); return; }
       input.blur();
-      $('#entry-form').hidden = true;
-      $('#loading').hidden = false;
-      enter(n);
+      name = n;
+      choose();
     });
+    if (name && saved.look) step(`Bon retour, ${name}`, [el('p', { class: 'muted' }, 'Le feu brûle encore.')], [button('Continuer', go, true), button('Changer de tenue', choose), button('Changer de prénom', ask)]);
   }
   progress(p: number, text = 'Chargement du salon') {
     const v = Math.round(p * 100);
@@ -84,6 +135,7 @@ export class UI {
     $('#loading-text').textContent = v >= 100 ? 'On allume le feu…' : `${text}, ${v} %`;
   }
   fail(message: string) {
+    $('#entry').classList.remove('fitting'); $('#fitting').hidden = true; $('.entry-in').hidden = false;
     $('#entry-form').hidden = true; $('#loading').hidden = true;
     const f = $('#failure');
     f.hidden = false; f.querySelector('p')!.textContent = message;
@@ -180,9 +232,10 @@ export class UI {
   }
 
   /* ----------------------------------------------------------- réglages */
-  settings(m: MenuActions, tab: 'image' | 'son' | 'date' | 'memoire' = 'image') {
+  settings(m: MenuActions, tab: Tab = 'image') {
     const s = m.settings();
-    const tabs = el('div', { class: 'tabs', role: 'tablist' }, ...([['image', 'Image'], ['son', 'Son'], ['date', 'Date'], ['memoire', 'Mémoire']] as const).map(([id, t]) =>
+    m.fitting(tab === 'tenue');
+    const tabs = el('div', { class: 'tabs', role: 'tablist' }, ...([['image', 'Image'], ['tenue', 'Garde-robe'], ['son', 'Son'], ['date', 'Date'], ['memoire', 'Mémoire']] as const).map(([id, t]) =>
       el('button', { type: 'button', role: 'tab', 'aria-selected': String(id === tab), click: () => this.settings(m, id) }, t)));
     const range = (label: string, value: number, min: number, max: number, set: (v: number) => void) => el('label', { class: 'field' }, el('span', {}, label), el('input', { type: 'range', min, max, step: 0.05, value, input: (e) => set(Number((e.target as HTMLInputElement).value)) }));
     const check = (label: string, on: boolean, set: (v: boolean) => void) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, change: (e) => set((e.target as HTMLInputElement).checked) }), label);
@@ -191,6 +244,8 @@ export class UI {
       const seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Qualité' }, ...([['auto', 'Auto'], ['leger', 'Léger'], ['moyen', 'Moyen'], ['ultra', 'Ultra']] as [Quality, string][]).map(([q, t]) =>
         el('button', { type: 'button', 'aria-pressed': String(s.quality === q), click: () => { m.change({ quality: q }); this.settings(m, 'image'); } }, t)));
       body.push(el('div', { class: 'field' }, el('span', {}, 'Qualité'), seg), el('p', { class: 'muted' }, `Niveau actuel : ${m.level()}. Le nombre d’aiguilles et de flocons change à la prochaine visite.`), range('Sensibilité du regard', s.sensitivity, 0.4, 2, (v) => m.change({ sensitivity: v })));
+    } else if (tab === 'tenue') {
+      body.push(wardrobe(s.look ?? DEFAULT_LOOK, (look) => m.change({ look })));
     } else if (tab === 'son') {
       body.push(range('Volume', s.volume, 0, 1, (v) => m.change({ volume: v, muted: false })), check('Couper le son', s.muted, (v) => m.change({ muted: v })));
     } else if (tab === 'date') {
