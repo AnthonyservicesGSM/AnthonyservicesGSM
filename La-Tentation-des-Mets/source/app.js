@@ -1,8 +1,9 @@
 // La Tentation des Mets : la page défile, la caméra avance dans le restaurant.
-import { creerParcours, lisse } from './parcours.js';
+import { LIBRE, creerParcours, lisse, mix, vertical } from './parcours.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const racine = document.documentElement, calme = matchMedia('(prefers-reduced-motion: reduce)');
+const hautDe = (e) => e.getBoundingClientRect().top - racine.getBoundingClientRect().top;   // place dans la page, juste même après un zoom à deux doigts
 const PHOTOS = $$('#grille li').map((li) => {
   const a = $('a', li), img = $('img', li); return { id: li.dataset.id, grand: a.getAttribute('href'), l: +a.dataset.l, h: +a.dataset.h, cadre: img.getAttribute('src'), legende: img.alt };
 });
@@ -29,7 +30,7 @@ function choisir(o, focus) {
 }
 onglets.forEach((o, i) => {
   o.addEventListener('click', () => {
-    choisir(o); const p = $('.papier'), y = p.getBoundingClientRect().top; if (y < 0) scrollTo(0, scrollY + y - 24);
+    choisir(o); const y = hautDe($('.papier')); if (y < scrollY) scrollTo(0, y - 24);
   });
   o.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); choisir(onglets[(i + d + onglets.length) % onglets.length], true); } });
 });
@@ -56,19 +57,33 @@ $('#ouvrir-photos').addEventListener('click', () => ouvrir(0));
 $$('#grille a').forEach((a, i) => a.addEventListener('click', (e) => { e.preventDefault(); ouvrir(i); }));
 
 /* ---------- Défilement -> étape de la visite ---------- */
-const etapes = $$('.etape').map((s) => { const [a, b] = s.dataset.t.split(' ').map(Number); return { s, a, b, volet: $('.volet', s), feuille: $('.papier, .pratique', s) }; });
+const etapes = $$('.etape').map((s) => { const [a, b] = s.dataset.t.split(' ').map(Number); return { s, a, b, volet: $('.volet', s), texte: $('.volet .texte', s), feuille: $('.papier, .pratique', s) }; });
 const liens = $$('.barre nav a[href^="#"]'), etat = creerParcours();
-let plan = [], monde = null, tCible = 0, tCam = 0, vh = innerHeight, large = innerWidth, place = null, reprise = 0;
+let plan = [], monde = null, tCible = 0, tCam = 0, cadrage = [], cadre = 0, vh = innerHeight, large = racine.clientWidth, place = null, reprise = 0;
 const regard = { x: 0, y: 0 }, vise = { x: 0, y: 0 }; let glisse = null;
 
 function mesurer() {
-  const ici = innerWidth !== large && place; vh = innerHeight; large = innerWidth;
+  // clientWidth et non innerWidth : sur iPhone, innerWidth change aussi quand on zoome à deux doigts
+  const l = racine.clientWidth, ici = l !== large && place; large = l; vh = Math.max(innerHeight, racine.clientHeight);
+  for (const { volet, texte } of etapes) if (volet) {
+    const reste = vh - volet.offsetHeight, g = Math.max(0, reste);   // négatif : texte plus haut que l'écran, il défile jusqu'à sa fin ; positif : barres du navigateur repliées
+    volet.style.top = `${Math.min(0, reste)}px`; volet.style.setProperty('--g', `${g}px`); volet.style.setProperty('--t', `${texte.offsetTop + g}px`);
+  }
   plan = etapes.filter((e) => e.s.offsetHeight).map((e) => {
-    const r = e.s.getBoundingClientRect(), y = r.top + scrollY, f = e.feuille?.getBoundingClientRect();
-    return { ...e, y, y1: Math.max(y, y + r.height - vh), f0: f ? f.top + scrollY : 0, f1: f ? f.bottom + scrollY : 0 };
+    const y = hautDe(e.s), f0 = e.feuille ? hautDe(e.feuille) : 0;
+    return { ...e, y, y1: Math.max(y, y + e.s.offsetHeight - vh), f0, f1: f0 + (e.feuille?.offsetHeight || 0) };
   });
-  if (ici) { const y = () => scrollTo(0, retrouver(ici)); y(); clearTimeout(reprise); reprise = setTimeout(y, 350); }   // deux fois : certains navigateurs déplacent la page après la rotation
+  cadrer(); if (ici) { const y = () => scrollTo(0, retrouver(ici)); y(); clearTimeout(reprise); reprise = setTimeout(y, 350); }   // deux fois : certains navigateurs déplacent la page après la rotation
   suivre();
+}
+/** Sur un écran court, le texte prend plus de place : la scène remonte d'autant, pour rester visible au-dessus de lui. */
+function cadrer() {
+  const H = vue.clientHeight, v = vertical(vue.clientWidth / H), barre = $('.marque').offsetTop + $('.marque').offsetHeight; cadrage = [2.2, 3, 8.2, 13].map((t) => [t, 0]);   // passages de porte : sans texte
+  for (const { s, a, b, texte, volet } of plan) { const n = texte ? v * Math.min(.3, Math.max(0, 1 - (barre + parseFloat(volet.style.getPropertyValue('--t'))) / H - LIBRE[s.id])) : 0; cadrage.push([a, n], [b, n]); }
+  cadrage.sort((x, y) => x[0] - y[0]);
+}
+function remontee(t) {
+  let i = 0; while (i < cadrage.length - 2 && t > cadrage[i + 1][0]) i++; const [a, x] = cadrage[i], [b, y] = cadrage[i + 1]; return mix(x, y, lisse(a, Math.max(b, a + 1e-6), t));
 }
 /** Place dans la visite, indépendante de la taille de l'écran : le visiteur la garde quand il tourne son téléphone. */
 function reperer(S) {
@@ -91,12 +106,12 @@ function etapeA(S) {
 }
 let actif = '';
 function suivre() {
-  const S = Math.max(0, scrollY), en3d = racine.classList.contains('en3d'); if (innerWidth === large) place = reperer(S); racine.classList.toggle('haut', S < vh * .35);
+  const S = Math.max(0, scrollY), en3d = racine.classList.contains('en3d'); if (racine.clientWidth === large) place = reperer(S); racine.classList.toggle('haut', S < plan[0].y1 + vh * .3);   // l'accueil s'efface, le menu apparaît
   racine.classList.toggle('sur-feuille', plan.some((p) => p.feuille && S + 72 > p.f0 && S + 8 < p.f1));
   if (en3d) for (const p of plan) if (p.volet) {
     const v = Math.min(lisse(p.y - vh * .6, p.y - vh * .1, S), 1 - lisse(p.y1 + vh * .1, p.y1 + vh * .55, S)), t = v.toFixed(3); if (p.v !== t) { p.v = t; p.volet.style.setProperty('--v', t); p.volet.classList.toggle('loin', v < .3); }
   }
-  const ici = [...plan].reverse().find((p) => S >= p.y - vh * .5)?.s.id || ''; if (ici !== actif) { actif = ici; for (const l of liens) l.toggleAttribute('aria-current', l.hash === '#' + ici || (ici === 'ambiance' && l.hash === '#photos')); }
+  const ici = [...plan].reverse().find((p) => S >= p.y - vh * .5)?.s.id || ''; if (ici !== actif) { actif = ici; for (const l of liens) if (l.hash === '#' + ici || (ici === 'ambiance' && l.hash === '#photos')) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); }
   if (!en3d) return;
   if (calme.matches) { const p = [...plan].reverse().find((q) => S >= q.y - vh * .55) || plan[0]; if (p.a !== tCible) { tCible = tCam = p.a; if (monde) { reveiller(); $('#vue').animate?.([{ opacity: 0 }, { opacity: 1 }], 280); } } return; }
   tCible = etapeA(S); reveiller();
@@ -105,15 +120,17 @@ addEventListener('scroll', suivre, { passive: true }); for (const g of ['touchst
 
 /* ---------- Image par image, uniquement quand quelque chose bouge ---------- */
 let demande = 0, avant = 0, lents = 0, vus = 0, duree = 0, depuis = 0;
+document.addEventListener('visibilitychange', () => { avant = 0; });   // le temps passé hors de la page ne compte pas
 function reveiller() { if (!demande && monde?.ouvert) { avant = 0; demande = requestAnimationFrame(boucle); } }
 function boucle(n) {
   const brut = avant ? n - avant : 16, dt = Math.min(.12, brut / 1000); avant = n; demande = 0;
   const k = 1 - Math.exp(-dt * 6.5), r = 1 - Math.exp(-dt * (glisse ? 16 : 5));
   tCam += (tCible - tCam) * k; regard.x += (vise.x - regard.x) * r; regard.y += (vise.y - regard.y) * r;
-  const bouge = Math.abs(tCible - tCam) > 4e-4 || Math.abs(vise.x - regard.x) + Math.abs(vise.y - regard.y) > 3e-4; if (!bouge) { tCam = tCible; }
-  const e = etat(tCam, monde.l / monde.h); monde.portesA(tCam); monde.poser(e, regard, e.d); monde.aRendre = false; monde.rendre();
-  // Machine trop lente : on réduit la définition, puis le reflet de la rue
-  if (brut !== 16 && n - depuis > 1500) { vus++; duree += brut; if (brut > 38) lents++; if (vus >= 45 || (duree > 2500 && vus >= 6)) { if (lents > vus * .6) monde.alleger(); vus = lents = duree = 0; } }
+  const bouge = Math.abs(tCible - tCam) > 4e-4 || Math.abs(vise.x - regard.x) + Math.abs(vise.y - regard.y) > 3e-4 || Math.abs(remontee(tCam) - cadre) > 1e-3; if (!bouge) { tCam = tCible; }
+  const haut = remontee(tCam); cadre = calme.matches ? haut : cadre + (haut - cadre) * k; const e = etat(tCam, monde.l / monde.h); e.d.y += cadre; monde.portesA(tCam); monde.poser(e, regard, e.d); monde.aRendre = false; monde.rendre();
+  // Appareil trop lent : on réduit la définition, puis le reflet de la rue. On juge la durée moyenne, car un téléphone chargé donne quelques images très rapides, puis bloque ;
+  // et deux mesures de suite, pour ne pas réagir à un simple à-coup.
+  if (brut !== 16 && n - depuis > 1500) { vus++; duree += brut; if (vus >= 45 || (vus >= 6 && duree > 1200)) { if (duree <= vus * 38) lents = 0; else if (++lents > 1) { lents = 0; monde.alleger(); } vus = duree = 0; } }
   if (bouge || monde.aRendre) demande = requestAnimationFrame(boucle);
 }
 
@@ -132,20 +149,22 @@ vue.addEventListener('click', (e) => { if (vue.dataset.a || !monde?.ouvert || tC
 
 /* ---------- Accès direct depuis le menu : fondu, puis arrivée sur place ---------- */
 const rideau = $('.rideau'), pause = (ms) => new Promise((r) => setTimeout(r, ms));
-const poserIci = () => { clearTimeout(reprise); mesurer(); tCam = tCible; reveiller(); };
+const poserIci = () => { clearTimeout(reprise); mesurer(); tCam = tCible; cadre = remontee(tCam); reveiller(); };
 async function aller(id) {
   const p = plan.find((q) => q.s.id === id); if (!p) return;
   rideau.classList.add('ferme'); await pause(calme.matches ? 0 : 250);
   scrollTo(0, id === 'accueil' ? 0 : p.y + 1); poserIci(); p.s.tabIndex = -1; p.s.focus({ preventScroll: true });
   await pause(60); rideau.classList.remove('ferme');
 }
-document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); history.pushState(null, '', a.hash); aller(a.hash.slice(1)); });
-addEventListener('popstate', () => requestAnimationFrame(poserIci));
+document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); if (place) history.replaceState({ s: place.s.id, k: place.k }, ''); history.pushState(null, '', a.hash); aller(a.hash.slice(1)); });
+// Bouton Retour : l'endroit exact que le visiteur a quitté, et non le début de la section
+addEventListener('popstate', ({ state }) => requestAnimationFrame(() => {
+  const s = state?.s && document.getElementById(state.s), y = () => { if (s) scrollTo(0, retrouver({ s, k: state.k })); }; y(); poserIci(); if (s) reprise = setTimeout(y, 350);
+}));
 
 /* ---------- Démarrage ---------- */
-let largeur = innerWidth;
-addEventListener('resize', () => { if (monde?.ouvert && (innerWidth !== largeur || monde.h !== vue.clientHeight)) { largeur = innerWidth; monde.taille(); } mesurer(); });
-new ResizeObserver(mesurer).observe($('main')); mesurer();
+addEventListener('resize', () => { if (monde?.ouvert && (monde.l !== vue.clientWidth || monde.h !== vue.clientHeight)) monde.taille(); mesurer(); });
+new ResizeObserver(mesurer).observe($('main')); mesurer(); document.fonts?.ready.then(mesurer);
 
 async function visite() {
   const invite = $('#invite'), pret = invite.textContent; let m;
@@ -154,7 +173,7 @@ async function visite() {
     m = new Monde(vue, { leger: navigator.deviceMemory <= 2 || !!navigator.connection?.saveData, photos: PHOTOS });
     await m.charger('', (p) => { invite.textContent = `La visite se prépare, ${Math.round(p * 100)} %`; }); await m.preparer();
   } catch (e) { console.error(e); racine.classList.remove('en3d'); for (const p of plan) if (p.volet) { p.volet.removeAttribute('style'); p.volet.classList.remove('loin'); } invite.textContent = 'Défilez pour découvrir'; mesurer(); return; }
-  monde = m; monde.ouvert = true; depuis = performance.now(); tCam = tCible; mesurer(); reveiller(); racine.classList.add('pret'); invite.textContent = pret;
+  monde = m; monde.ouvert = true; depuis = performance.now(); mesurer(); tCam = tCible; cadre = remontee(tCam); reveiller(); racine.classList.add('pret'); invite.textContent = pret;
   vue.addEventListener('webglcontextlost', (e) => { e.preventDefault(); monde.ouvert = false; racine.classList.remove('pret'); });
   vue.addEventListener('webglcontextrestored', async () => { await monde.preparer(); monde.ouvert = true; racine.classList.add('pret'); reveiller(); });
   await monde.chargerPhotos(); reveiller();

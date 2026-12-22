@@ -298,13 +298,15 @@ def site():
     """Versions WebP chargées par la page."""
     for src, dst, taille, q, gris in (('floor', 'sol', 2048, 76, 0), ('floor', 'sol-m', 1024, 80, 0), ('oak', 'chene', 1024, 80, 0), ('oak_light', 'chene-clair', 512, 80, 0), ('gold_wood', 'bois-dore', 512, 80, 0), ('leather', 'cuir', 512, 84, 0),
                                       ('asphalt', 'bitume', 512, 82, 0), ('asphalt_r', 'flaques', 512, 82, 1), ('paint', 'peinture', 512, 85, 1), ('abstract', 'tableau-geometrique', 512, 82, 0), ('menu_board', 'porte-menu', None, 84, 0), ('menu_soir', 'carte-table', (768, 1080), 84, 0), ('sky', 'ciel', (2048, 1024), 88, 0)):
+        if not os.path.exists(f'{OUT}{src}.png'): continue
         im = Image.open(f'{OUT}{src}.png').convert('L' if gris else 'RGB')
         if taille: im = im.resize(taille if isinstance(taille, tuple) else (taille, taille), Image.LANCZOS)
         im.save(f'{SITE}3d/{dst}.webp', 'WEBP', quality=q, method=6); print(dst, im.size, os.path.getsize(f'{SITE}3d/{dst}.webp') // 1024, 'Ko')
 
 
 if __name__ == '__main__':
-    import time
+    import sys, time   # « python textures.py menus » : seulement les menus de la 3D
     for f in (floor, oak, leather, plaster, asphalt, abstract, menus, sky):
+        if sys.argv[1:] and f.__name__ not in sys.argv[1:]: continue
         t = time.time(); f(); print(f.__name__, round(time.time() - t, 1), 's', flush=True)
     site()

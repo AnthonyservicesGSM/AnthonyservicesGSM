@@ -68,27 +68,29 @@ main { position: relative; z-index: 1; pointer-events: none; }
 .texte { max-width: 31rem; pointer-events: auto; }
 .texte h2, .pratique h2 { font: italic 400 clamp(2.5rem, 4.6vw, 3.9rem)/1.02 var(--titre); }
 .texte h2 + p { margin-top: .9rem; }
-.texte p { text-wrap: pretty; }
+.texte h2 { text-wrap: balance; } .texte p { text-wrap: pretty; }
 
 .en3d .etape:not(.longue) .volet { position: sticky; top: 0; opacity: var(--v, 0); }
+.en3d .volet .texte { transform: translateY(var(--g, 0px)); transition: transform .3s ease; }   /* --g : hauteur rendue par les barres du navigateur, une fois repliées */
 .loin .texte { pointer-events: none; }
 .en3d .volet::before { content: ""; position: absolute; inset: 0 0 -8rem; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 74% 122% at 0 100%, rgba(8, 13, 31, .96), rgba(8, 13, 31, .87) 44%, rgba(8, 13, 31, .4) 74%, rgba(8, 13, 31, 0)); }
 .en3d .volet.pied-mur::before { background: linear-gradient(to top, rgba(8, 13, 31, .96), rgba(8, 13, 31, .84) 34%, rgba(8, 13, 31, 0) 54%); }
-.en3d #accueil { height: calc(var(--ecran) * 1.35); }
-.en3d #facade { height: calc(var(--ecran) * 1.4); margin-top: calc(var(--ecran) * .5); }
-.en3d #bar { height: calc(var(--ecran) * 1.7); margin-top: calc(var(--ecran) * 1.7); }
-.en3d #salle { height: calc(var(--ecran) * 1.8); margin-top: calc(var(--ecran) * .5); }
+.en3d .etape:not(.longue)::after { content: ""; display: block; height: calc(var(--ecran) * var(--tenue)); }   /* temps de lecture, en écrans */
+.en3d #accueil { --tenue: .35; }
+.en3d #facade { --tenue: .4; margin-top: calc(var(--ecran) * .5); }
+.en3d #bar { --tenue: .7; margin-top: calc(var(--ecran) * 1.7); }
+.en3d #salle { --tenue: .8; margin-top: calc(var(--ecran) * .5); }
 .en3d #carte { margin-top: calc(var(--ecran) * .35); }
-.en3d #photos { height: calc(var(--ecran) * 2.6); margin-top: calc(var(--ecran) * 1.2); }
-.en3d #ambiance { height: calc(var(--ecran) * 1.6); margin-top: calc(var(--ecran) * .1); }
-.en3d #avis { height: calc(var(--ecran) * 1.8); margin-top: calc(var(--ecran) * .4); }
+.en3d #photos { --tenue: 1.6; margin-top: calc(var(--ecran) * 1.2); }
+.en3d #ambiance { --tenue: .6; margin-top: calc(var(--ecran) * .1); }
+.en3d #avis { --tenue: .8; margin-top: calc(var(--ecran) * .4); }
 .en3d #infos { margin-top: calc(var(--ecran) * 1.6); }
 
 /* Accueil */
 #accueil .texte { max-width: 44rem; }
 .signature { display: block; fill: none; stroke: var(--or); stroke-width: 30; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
-#accueil .signature { width: clamp(5.5rem, 9vw, 8.5rem); height: auto; margin: 0 0 1.1rem .2rem; }
-h1 { font: 400 clamp(3.1rem, 6.4vw, 6.4rem)/.96 var(--titre); letter-spacing: -.01em; text-wrap: balance; }
+#accueil .signature { width: clamp(5.5rem, min(9vw, 15vh), 8.5rem); height: auto; margin: 0 0 1.1rem .2rem; }
+h1 { font: 400 clamp(3.1rem, min(6.4vw, 11.5vh), 6.4rem)/.96 var(--titre); letter-spacing: -.01em; text-wrap: balance; }
 h1 span { display: block; }
 .accroche { margin-top: 1.1rem; font: italic 400 clamp(1.45rem, 2.3vw, 2rem)/1.25 var(--titre); color: #f7d9ad; }
 .lieu { margin-top: .35rem; }
@@ -165,9 +167,10 @@ figcaption { margin-top: .7rem; font: 500 1rem/1.4 var(--ui); color: #f0c284; }
 
 /* Infos pratiques */
 #infos { display: flex; align-items: flex-end; padding: calc(var(--haut) + 1rem) var(--marge) calc(var(--bas) + 1.5rem); }
-.pratique { width: min(100%, 84rem); margin: 0 auto; padding: clamp(1.6rem, 3vw, 2.6rem); display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 1.6rem clamp(1.6rem, 3.6vw, 4.5rem); background: rgba(19, 28, 62, .965); border-radius: .5rem; pointer-events: auto; }
+.pratique { width: min(100%, 84rem); margin: 0 auto; padding: clamp(1.6rem, 3vw, 2.6rem); display: grid; grid-template-columns: 1.15fr .95fr minmax(19.5rem, 1fr); gap: 1.6rem clamp(1.6rem, 3.6vw, 4.5rem); background: rgba(19, 28, 62, .965); border-radius: .5rem; pointer-events: auto; }
 .pratique h2 { font-size: clamp(2.3rem, 3.6vw, 3.1rem); }
-.pratique h3 { font: 600 1.05rem/1.3 var(--corps); color: var(--or); margin: .45rem 0 .7rem; }
+.pratique h3 { font: 600 1.05rem/1.3 var(--corps); color: var(--or); margin: .45rem 0 .7rem; text-wrap: balance; }
+.pratique p { text-wrap: pretty; }
 .horaires + .horaires h3 { margin-top: 0; }
 .horaires + .horaires { padding-top: calc(clamp(2.3rem, 3.6vw, 3.1rem) * 1.02 + .45rem); }
 .simple .habituels { margin-top: 1.1rem; }
@@ -199,10 +202,10 @@ html:not(.en3d) #ambiance { display: none; }
 html:not(.en3d):not(.haut) .barre { background: rgba(13, 21, 48, .97); }
 
 @media (min-width: 48rem) { .pratique.simple { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 48rem) and (max-width: 68rem) { .pratique { grid-template-columns: 1fr 1fr; } .venir { grid-column: 2; grid-row: 1 / span 2; } .horaires + .horaires { padding-top: 0; } }
+@media (min-width: 48rem) and (max-width: 72rem) { .pratique { grid-template-columns: 1fr 1fr; } .venir { grid-column: 2; grid-row: 1 / span 2; } .horaires + .horaires { padding-top: 0; } }
 
 /* Téléphone et tablette en hauteur */
-@media (max-width: 47.99rem), (max-aspect-ratio: 4/5) {
+@media (max-width: 47.99rem) and (min-height: 30.01rem), (max-width: 47.99rem) and (max-aspect-ratio: 4/5), (max-aspect-ratio: 4/5) {
   :root { --haut: 4.2rem; --bas: calc(4.4rem + env(safe-area-inset-bottom)); }
   .barre { padding-inline: 1.25rem; }
   .barre nav { position: fixed; z-index: 10; inset: auto 0 0; justify-content: space-between; gap: .3rem; padding: .55rem .75rem calc(.55rem + env(safe-area-inset-bottom)); background: rgba(13, 21, 48, .96); transition: transform .35s ease; }
@@ -212,10 +215,11 @@ html:not(.en3d):not(.haut) .barre { background: rgba(13, 21, 48, .97); }
   .haut .barre nav { transform: translateY(102%); visibility: hidden; transition: transform .35s ease, visibility 0s .35s; }
   .barre nav a:not(.bouton) { flex: 1; text-align: center; padding: .95rem .2rem .75rem; }
   .barre nav .bouton { padding: .6rem 1.05rem; }
-  .en3d .volet::before, .en3d .volet.pied-mur::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .82) 44%, rgba(8, 13, 31, 0) 72%); }
-  @media (max-height: 45rem) { .en3d #salle .volet::before { background: linear-gradient(to top, rgba(8, 13, 31, .96), rgba(8, 13, 31, .78) 46%, rgba(8, 13, 31, .58) 66%, rgba(8, 13, 31, 0) 84%); } .en3d #avis .volet::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .84) 62%, rgba(8, 13, 31, 0) 92%); } .en3d #accueil .volet::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .84) 48%, rgba(8, 13, 31, 0) 74%); } .en3d .volet.pied-mur::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .86) 53%, rgba(8, 13, 31, 0) 70%); } }
+  /* --t : haut du texte, mesuré par app.js. Le fond s'assombrit juste au-dessus de lui, quelle que soit la taille de l'écran */
+  .en3d .volet::before, .en3d .volet.pied-mur::before { background: linear-gradient(rgba(8, 13, 31, 0) calc(var(--t, 50%) * .58), rgba(8, 13, 31, .78) var(--t, 50%), rgba(8, 13, 31, .87) calc(var(--t, 50%) + 5rem), rgba(8, 13, 31, .97)); }
   .texte { max-width: 36rem; }
   #accueil .volet { padding-bottom: clamp(1.4rem, 4vh, 3rem); }
+  @media (max-height: 36rem) { .avis blockquote p { font-size: 1.1rem; line-height: 1.35; } #avis .avis + .avis { display: none; } }
   #accueil .signature { display: none; }
   h1 { font-size: clamp(3.1rem, 10vw, 5.6rem); }
   .texte h2 { font-size: clamp(2.5rem, 6.4vw, 3.9rem); }
@@ -231,12 +235,18 @@ html:not(.en3d):not(.haut) .barre { background: rgba(13, 21, 48, .97); }
 @media (max-width: 30rem) {
   .barre nav { gap: .15rem; }
   .barre nav .bouton { padding: .6rem .95rem; gap: .5rem; }
-  .bouton.grand { width: 100%; justify-content: flex-start; font-size: 1.2rem; }
+  .bouton.grand { width: 100%; justify-content: flex-start; font-size: 1.2rem; gap: .8rem; padding-inline: 1.3rem 1.2rem; }
+  .jours > div { grid-template-columns: 6.4rem 1fr; gap: .5rem; }
   .onglets { gap: 0; }
   .onglets button { flex: 1 1 auto; padding: 0 .1rem; }
   .sapin { width: 7rem; opacity: .65; }
   .sapin.haut { top: -9.2rem; }
 }
+@media (max-width: 21.5rem) { .pratique { padding: 1.4rem 1rem; } .bouton.grand { gap: .7rem; padding-inline: .9rem .8rem; } }
+@media (max-width: 47.99rem) and (max-height: 30rem) and (max-aspect-ratio: 4/5) { h1 { font-size: 2.7rem; } .invite { display: none; } .accroche { margin-top: .7rem; } #accueil .bouton { margin-top: 1.2rem; } }
+/* Écran extérieur des téléphones pliants */
+@media (max-width: 19rem) { .marque span { display: none; } .barre nav { gap: 0; padding-inline: .5rem; font-size: .95rem; } .barre nav .bouton { padding: .6rem .7rem; } .barre nav .bouton svg { display: none; } .pratique { padding-inline: .8rem; } .bouton.grand { font-size: 1rem; }
+  .jours dt { font-size: 1.05rem; } .jours dd { font-size: .9rem; } .jours > div { grid-template-columns: 5.4rem 1fr; } .jours.habituels > div { grid-template-columns: 7.9rem 1fr; } #avis .avis + .avis { display: none; } }
 /* Écran très bas (téléphone à l'horizontale) */
 @media (max-height: 30rem) and (min-aspect-ratio: 4/5) {
   :root { --haut: 3.4rem; }
@@ -250,10 +260,18 @@ html:not(.en3d):not(.haut) .barre { background: rgba(13, 21, 48, .97); }
   .avis blockquote p { font-size: 1.15rem; line-height: 1.35; }
   .pied-mur .texte p { display: none; }
   .pied-mur .texte .bouton { margin-top: .8rem; }
-  .en3d .volet:not(.pied-mur)::before { background: linear-gradient(to right, rgba(8, 13, 31, .96), rgba(8, 13, 31, .88) 40%, rgba(8, 13, 31, 0) 74%); }
+  .en3d .volet:not(.pied-mur)::before { background: linear-gradient(to right, rgba(8, 13, 31, .96), rgba(8, 13, 31, .88) 42%, rgba(8, 13, 31, .62) 60%, rgba(8, 13, 31, 0) 80%); }
   .avis { margin-top: .8rem; } #avis .avis + .avis { display: none; }
+  @media (max-width: 44rem) { .marque span { display: none; } }
+  @media (max-height: 22rem) {
+    .volet { padding-top: calc(var(--haut) + .4rem); padding-bottom: 1rem; }
+    .texte { max-width: 30rem; } .texte h2 { font-size: 1.75rem; } .texte h2 + p { margin-top: .4rem; }
+    .citation blockquote p { font-size: 1.25rem; } .citation figcaption, figcaption { margin-top: .4rem; }
+    .avis { margin-top: .5rem; } .avis blockquote p { font-size: 1rem; }
+  }
+  @media (max-height: 17rem) { h1 { font-size: 2.2rem; } .lieu { display: none; } }
 }
 @media (prefers-reduced-motion: reduce) {
   .invite i::after { animation: none; }
-  .scene canvas, .rideau, .bouton, .barre nav, .marque span { transition-duration: .01s; }
+  .scene canvas, .rideau, .bouton, .barre nav, .marque span, .en3d .volet .texte { transition-duration: .01s; }
 }

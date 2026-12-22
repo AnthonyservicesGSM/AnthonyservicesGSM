@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "description": "Construction du site La Tentation des Mets",
-  "engines": { "node": ">=20.11" },
+  "engines": {
+    "node": ">=20.11"
+  },
   "scripts": {
     "build": "node construire.mjs",
     "modele": "node glb.mjs",
-    "images": "node images.mjs"
+    "images": "node images.mjs",
+    "captures": "node captures.mjs",
+    "essais": "node essais.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",

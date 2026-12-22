@@ -1,31 +1,21 @@
-// Images fixes tirées de la visite 3D : facade.webp, facade-portrait.webp (fond sans 3D) et partage.jpg (aperçu des liens)
-// npm run images ; variable CHROMIUM : chemin d'un navigateur Chromium, sinon celui de @sparticuz/chromium
+// Images fixes : facade.webp et facade-portrait.webp (fond sans 3D), début de la visite ; partage.jpg (aperçu des liens), vue propre à cette image ; icônes, tirées de icone.svg
 import fs from 'fs';
-import http from 'http';
 import path from 'path';
-import chromium from '@sparticuz/chromium';
-import puppeteer from 'puppeteer-core';
 import sharp from 'sharp';
+import { SITE, navigateur, pause, servir, visiter } from './navigateur.mjs';
 
-const SITE = path.join(import.meta.dirname, '..');
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2', glb: 'model/gltf-binary' };
 const IMAGES = [
-  { f: 'facade.webp', l: 1600, h: 900, densite: 1.6, ecran: 0, largeur: 1920 },
-  { f: 'facade-portrait.webp', l: 420, h: 910, densite: 3, ecran: 0, largeur: 1080 },
-  { f: 'partage.jpg', l: 1200, h: 630, densite: 2, ecran: 1.55, largeur: 1200 },
+  { f: 'facade.webp', l: 1600, h: 900, densite: 1.6, largeur: 1920 },
+  { f: 'facade-portrait.webp', l: 420, h: 910, densite: 3, largeur: 1080 },
+  { f: 'partage.jpg', l: 1200, h: 630, densite: 2, largeur: 1200, vue: { p: [4.4, -6.4, 1.5], r: [7.56, 0, 1.93], f: 40, e: 2.1 } },
 ];
-const serveur = http.createServer((q, r) => {
-  let p = path.join(SITE, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith(path.sep)) p += 'index.html';
-  fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': TYPES[p.split('.').pop()] || 'application/octet-stream' }); r.end(d); } });
-}).listen(0);
-chromium.setGraphicsMode = true;
-const nav = await puppeteer.launch({ args: [...chromium.args, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--hide-scrollbars'], executablePath: process.env.CHROMIUM || await chromium.executablePath(), headless: 'shell', protocolTimeout: 900000 });
-for (const i of IMAGES) {
-  const p = await nav.newPage(); await p.setViewport({ width: i.l, height: i.h, deviceScaleFactor: i.densite });
-  await p.goto(`http://127.0.0.1:${serveur.address().port}/`); await p.waitForSelector('html.pret', { timeout: 600000 });
+const serveur = await servir(), nav = await navigateur();
+for (const { f, l, h, densite, largeur, vue } of IMAGES) {
+  const p = await visiter(nav, serveur.url + (vue ? 'scene.html' : ''), { l, h, densite, tactile: false });
   await p.addStyleTag({ content: 'main,.barre,.scene picture{visibility:hidden!important}.scene canvas{transition:none!important}' });
-  await p.evaluate((n) => { scrollTo(0, innerHeight * n); dispatchEvent(new PopStateEvent('popstate')); }, i.ecran); await new Promise((r) => setTimeout(r, 6000));
-  const im = sharp(await p.screenshot({ type: 'png' })).resize({ width: i.largeur, kernel: 'lanczos3' }), f = path.join(SITE, i.f);
-  await (i.f.endsWith('webp') ? im.webp({ quality: 80, effort: 6 }) : im.jpeg({ quality: 86, mozjpeg: true })).toFile(f); console.log(i.f, fs.statSync(f).size >> 10, 'Ko'); await p.close();
+  if (vue) await p.evaluate((v) => voir(v), vue); await pause(vue ? 800 : 6000);
+  const im = sharp(await p.screenshot({ type: 'png' })).resize({ width: largeur, kernel: 'lanczos3' }), sortie = path.join(SITE, f);
+  await (f.endsWith('webp') ? im.webp({ quality: 80, effort: 6 }) : im.jpeg({ quality: 86, mozjpeg: true })).toFile(sortie); console.log(f, fs.statSync(sortie).size >> 10, 'Ko'); await p.close();
 }
-await nav.close(); serveur.close();
+await nav.close(); serveur.fermer();
+for (const t of [180, 192, 512]) await sharp(fs.readFileSync(path.join(SITE, 'icone.svg')), { density: 300 }).resize(t, t).png({ compressionLevel: 9, palette: true }).toFile(path.join(SITE, `icone-${t}.png`));
