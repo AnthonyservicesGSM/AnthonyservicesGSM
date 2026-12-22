@@ -21,6 +21,7 @@ export interface ActionsReglages {
   exporter(): void;
   importer(texte: string): Promise<string | null>;
   effacer(): Promise<void>;
+  gardeRobe(): void;
   niveauActuel(): string;
   test: { jours(j: number): void; avant(s: number): void; reel(): void } | null;
 }
@@ -73,9 +74,10 @@ export class Interface {
   }
 
   // ---------- Entrée
-  entree(prenom: string, entrer: (prenom: string) => void): void {
-    const f = $<HTMLFormElement>('#f-entree'), c = $<HTMLInputElement>('#prenom');
-    c.value = prenom;
+  /** Première visite : le prénom puis l'avatar. Au retour : « Continuer ». */
+  entree(r: Reglages, a: { valider(prenom: string): void; continuer(): void }): void {
+    const f = $<HTMLFormElement>('#f-entree'), c = $<HTMLInputElement>('#prenom'), souris = matchMedia('(pointer: fine)').matches;
+    c.value = r.prenom;
     c.addEventListener('input', () => c.setCustomValidity(''));
     f.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -86,9 +88,18 @@ export class Interface {
         return;
       }
       c.blur();
-      entrer(p);
+      a.valider(p);
     });
-    if (matchMedia('(pointer: fine)').matches) c.focus();
+    const retour = (oui: boolean) => {
+      f.classList.toggle('connu', oui);
+      $('.retour', f).hidden = !oui;
+      c.disabled = oui;
+      if (souris) (oui ? $('[data-e=continuer]', f) : c).focus();
+    };
+    $('.retour p', f).textContent = `Content de te revoir, ${r.prenom}.`;
+    $('[data-e=continuer]', f).addEventListener('click', () => a.continuer());
+    $('[data-e=modifier]', f).addEventListener('click', () => retour(false));
+    retour(!!(r.prenom && r.look));
   }
   progres(k: number): void {
     $('.barre i').style.transform = `scaleX(${k})`;
@@ -98,11 +109,15 @@ export class Interface {
     const e = $('.etat');
     e.textContent = t;
     e.classList.toggle('erreur', erreur);
-    if (erreur) $<HTMLButtonElement>('#entree .plein').textContent = 'Entrer';
   }
   attente(): void {
-    $<HTMLButtonElement>('#entree .plein').disabled = true;
-    $('#entree .plein').textContent = 'Un instant…';
+    const b = $<HTMLButtonElement>('[data-e=continuer]');
+    b.disabled = true;
+    b.textContent = 'Un instant…';
+  }
+  /** L'écran d'entrée s'efface derrière la cabine d'essayage. */
+  cacherEntree(): void {
+    $('#entree').classList.add('parti');
   }
   ouvrir(): void {
     $('#entree').classList.add('parti');
@@ -282,6 +297,7 @@ export class Interface {
     const curseur = (id: string, nom: string, v: number, min: number, max: number) => `<label class="ligne"><span>${nom}</span><output>${Math.round(v * 100)} %</output><input id="${id}" type="range" min="${min}" max="${max}" step="0.05" value="${v}"/></label>`;
     const f = this.ouvrirFeuille(`<h2>Réglages</h2>
       ${a.test ? `<p class="note">Mode test : ces boutons changent l’heure du site, pas celle de ton appareil.</p><div class="actions"><button type="button" class="premier" data-s="10">10 s avant minuit</button>${[12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((j) => `<button type="button" data-j="${j}">J-${j}</button>`).join('')}<button type="button" data-j="0">Après minuit</button><button type="button" data-r="1">Heure réelle</button></div><h3>Image et son</h3>` : ''}
+      <div class="ligne"><span>Garde-robe</span><button type="button" class="contour" data-m="garde-robe">Changer mon avatar</button></div>
       <label class="ligne"><span>Qualité</span><select id="r-q">${opt('auto', `Automatique (${a.niveauActuel()})`)}${opt('leger', 'Léger')}${opt('moyen', 'Moyen')}${opt('ultra', 'Ultra')}</select></label>
       <label class="ligne"><span>Son</span><input id="r-son" type="checkbox" ${r.muet ? '' : 'checked'}/></label>
       ${curseur('r-vol', 'Volume', r.volume, 0, 1)}
@@ -314,6 +330,10 @@ export class Interface {
       else if (b.dataset.s) a.test!.avant(Number(b.dataset.s));
       else a.test!.reel();
     }));
+    e('[data-m="garde-robe"]').addEventListener('click', () => {
+      this.fermerFeuille();
+      a.gardeRobe();
+    });
     e('[data-m="exporter"]').addEventListener('click', () => a.exporter());
     const fichier = e<HTMLInputElement>('#r-fichier'), erreur = e('.erreur');
     e('[data-m="importer"]').addEventListener('click', () => fichier.click());

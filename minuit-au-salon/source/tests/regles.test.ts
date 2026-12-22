@@ -1,8 +1,10 @@
+import { existsSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Interactions, type Interactif } from '../src/interactions/interactions';
 import { anneeFetee, calculerReste, CIBLE_DEFAUT, debutAnneau, Horloge, joursAvant } from '../src/noyau/horloge';
 import { COULEURS, exporter, importer, nettoyerPrenom, REGLAGES_DEFAUT, validerReglages, validerVoeux } from '../src/noyau/memoire';
+import { BITS, CHOIX, LOOKS_DEFAUT, masque, pieces, validerLook } from '../src/joueur/garde-robe';
 import { famillesVisibles, prochaineFamille } from '../src/sapin/familles';
 
 const J = 86400000;
@@ -71,6 +73,32 @@ describe('mémoire', () => {
     expect(importer(exporter(r, v))).toEqual({ reglages: r, voeux: v });
     expect(() => importer('{"a":1}')).toThrow();
     expect(() => importer('{"application":"minuit-au-salon","version":99}')).toThrow();
+  });
+});
+describe('avatar', () => {
+  it('propose 3 coiffures, 3 tenues, 3 shorts, 3 chaussures par personnage, et chaque fichier existe', () => {
+    for (const s of ['femme', 'homme'] as const) {
+      expect([CHOIX[s].cheveux.length, CHOIX[s].tenue.length, CHOIX[s].short.length - 1, CHOIX[s].chaussures.length]).toEqual([3, 3, 3, 3]);
+      for (const n of ['corps', ...BITS, 'cheveux-1', 'cheveux-2', 'cheveux-3']) expect(existsSync(`public/assets/avatars/${s}/${n}.glb`), `${s}/${n}`).toBe(true);
+    }
+  });
+  it('un short remplace le pantalon, la combinaison remplace tout', () => {
+    const l = LOOKS_DEFAUT.femme;
+    expect(pieces(l)).toEqual(['cheveux-1', 'chaussures-1', 'bas-1', 'haut-1']);
+    expect(pieces({ ...l, short: 2, tenue: 3 })).toEqual(['cheveux-1', 'chaussures-1', 'short-2', 'haut-3']);
+    expect(pieces({ ...l, short: 2, combinaison: true })).toEqual(['cheveux-1', 'combinaison']);
+    expect(masque(['cheveux-1', 'haut-1', 'combinaison'])).toBe(1 | (1 << 12));
+  });
+  it('répare un choix abîmé', () => {
+    expect(validerLook(undefined)).toBeNull();
+    expect(validerLook({ sexe: 'robot' })).toBeNull();
+    expect(validerLook({ sexe: 'homme', cheveux: 9, short: 0, tenue: '2', peau: 'bleu' })).toEqual(LOOKS_DEFAUT.homme);
+  });
+  it('reprend une sauvegarde de la partie 1 sans rien perdre', () => {
+    const ancien = JSON.stringify({ application: 'minuit-au-salon', version: 1, reglages: { version: 1, prenom: 'Teddy', volume: 0.3 }, voeux: [{ id: 'a', texte: 'Santé', emplacement: 4 }] });
+    const d = importer(ancien);
+    expect(d.reglages).toMatchObject({ version: 2, prenom: 'Teddy', volume: 0.3, look: null });
+    expect(d.voeux[0]).toMatchObject({ texte: 'Santé', emplacement: 4 });
   });
 });
 describe('panneaux', () => {
