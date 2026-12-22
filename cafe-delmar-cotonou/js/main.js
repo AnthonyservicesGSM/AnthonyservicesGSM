@@ -591,7 +591,8 @@ $('#reserve-form')?.addEventListener('submit', (e) => {
   lines.push('', 'Merci de me confirmer la disponibilité !');
 
   const url = buildWhatsAppLink(lines.join('\n'));
-  window.open(url, '_blank', 'noopener,noreferrer');
+  // Ouvre directement l'application WhatsApp sans ouvrir d'onglet navigateur
+  window.location.href = url;
   showToast('Ouverture de WhatsApp pour envoyer votre réservation…');
   closeModal('#reserve-modal');
 });
@@ -764,7 +765,7 @@ const visitUrlInput = $('#share-url-input');
 if (visitUrlInput) visitUrlInput.value = RESTAURANT.githubVisitUrl;
 const shareWa = $('#share-wa-btn');
 if (shareWa) {
-  shareWa.href = `https://wa.me/?text=${encodeURIComponent(`Café Delmar Cotonou — Cuisine locale et grillades au feu de bois 🍽️🔥\nVisite 3D, menu, photos et réservation ici : ${RESTAURANT.githubVisitUrl}`)}`;
+  shareWa.href = `whatsapp://send?text=${encodeURIComponent(`Café Delmar Cotonou — Cuisine locale et grillades au feu de bois 🍽️🔥\nVisite 3D, menu, photos et réservation ici : ${RESTAURANT.githubVisitUrl}`)}`;
 }
 $('#copy-visit-link-btn')?.addEventListener('click', () => {
   copyText(RESTAURANT.githubVisitUrl, 'Lien de visite copié !');
@@ -936,7 +937,6 @@ function openHotspotPopover(h, anchorBtn) {
   }
   const btnWa = document.createElement('a');
   btnWa.className = 'btn btn-wa btn-xs';
-  btnWa.target = '_blank';
   btnWa.rel = 'noopener';
   btnWa.textContent = h.type === 'menu' ? 'Commander' : 'Réserver';
   btnWa.href = buildWhatsAppLink(`Bonjour Café Delmar Cotonou 👋 Je découvre votre restaurant en 3D (${h.label}) et je souhaite ${h.type === 'menu' ? 'commander' : 'réserver une table'} !`);
