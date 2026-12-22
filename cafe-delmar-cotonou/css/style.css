@@ -2119,3 +2119,22 @@ body:not(.in-tour) .hotspot-layer { display: none !important; }
    seul le décor (et non le conteneur HTML de la zone de chapitres) capte les pointeurs hors des cartes. */
 .tour-sections, #tour-sections, .tour-chapter { pointer-events: none !important; }
 .tour-card { pointer-events: auto; }
+
+/* --------------------------------------------------------------------------
+   DÉMARRAGE RAPIDE 3D : fond de vraies photos visibles immédiatement et UI nette,
+   sans backdrop-filter sur le canvas tant que la scène n'est pas prête.
+   -------------------------------------------------------------------------- */
+#scene-canvas { transition: opacity 0.75s ease; }
+body.is-booting-3d *, body.is-booting-3d *::before, body.is-booting-3d *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.is-booting-3d #scene-canvas { opacity: 0 !important; }
+body.is-booting-3d .scene-ambience-fallback { opacity: 1 !important; }
+body.no-webgl .scene-ambience-fallback { opacity: 1; }
+
+@media (max-width: 899px) {
+  .tour-dock .hide-mobile { display: none !important; }
+  .tour-dock { justify-content: center; box-sizing: border-box; }
+  .tour-dock .dock-sep { flex-shrink: 0; }
+}

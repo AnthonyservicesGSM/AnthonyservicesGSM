@@ -1,40 +1,60 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { cloneTexture } from './materials.js';
-import { addPendantLamp, addRedLantern, addBanquetteBois, addSlatTable, addWireChair, addTerracottaChair } from './furniture.js';
+import {
+  addPendantLamp, addRedLantern, addBanquetteBois, addSlatTable, addWireChair, addTerracottaChair, addPlateOfFish, addTableDrink,
+} from './furniture.js';
+import { getSlopeSurface, getHipRoofGeometry, getGableTriangleGeo, addScaledBox, addThatchRoll } from './geoHelpers.js';
+import { addFernRosette } from './nature.js';
 
-/** Crée un plan incliné orienté le long de Z entre deux points (pour pans de toit en paille). */
-function addRoofSlope(b, material, xA, yA, xB, yB, zStart, zEnd, thickness = 0.34, uvRepeat = [1, 1]) {
-  const dx = xB - xA;
-  const dy = yB - yA;
-  const len = Math.hypot(dx, dy);
-  const angle = Math.atan2(dy, dx); // pente dans le plan XY
-  const cx = (xA + xB) / 2;
-  const cy = (yA + yB) / 2;
-  const cz = (zStart + zEnd) / 2;
-  const depth = Math.abs(zEnd - zStart);
-  const g = new THREE.BoxGeometry(len, thickness, depth);
-  // UV proportionnés pour que la paille garde une belle échelle
-  const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, uv.getX(i) * (len / 4), uv.getY(i) * (depth / 4));
+/** Boîte en claire-voie de bambou avec UV calibrés (1 tuile de 16 cannes = 1,44 m de large, ~9 cm par canne). */
+export function addClaireVoieBox(b, m, w, h, d, x, y, z, opts = {}) {
+  return addScaledBox(b, m.bambooSlats, w, h, d, x, y, z, opts, 1.44, 2.0);
+}
+
+/**
+ * Frange irrégulière de chaume le long d'une arête A -> B (normale DoubleSide via matériau).
+ * Utilise m.thatchFringe dont les brins solides sont en haut (v=1) et s'effilochent vers le bas (v=0).
+ */
+export function addThatchFringeBand(b, m, ax, ay, az, bx, by, bz, drop = 0.55, tileLen = 1.45) {
+  const dist = Math.hypot(bx - ax, by - ay, bz - az);
+  if (dist < 0.05) return;
+  const segs = Math.max(4, Math.ceil(dist / 0.65));
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const x = ax + (bx - ax) * t;
+    const y = ay + (by - ay) * t;
+    const z = az + (bz - az) * t;
+    const wob = 0.84 + 0.28 * Math.abs(Math.sin(i * 2.7 + ax * 0.3));
+    pos.push(x, y, z, x, y - drop * wob, z);
+    const u = (t * dist) / tileLen;
+    uv.push(u, 1, u, 0);
+    if (i < segs) {
+      const k = i * 2;
+      idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+    }
   }
-  b.add(g, material, cx, cy, cz, { rz: angle });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  b.add(g, m.thatchFringe, 0, 0, 0);
   g.dispose();
 }
 
-/** Triangle pignon en lattes de bambou (comme sur la photo de l'enseigne). */
-function addBambooGable(b, m, xCenter, halfWidth, yBase, yPeak, z) {
-  const g = new THREE.BufferGeometry();
-  const vertices = new Float32Array([
-    xCenter - halfWidth, yBase, z,
-    xCenter + halfWidth, yBase, z,
-    xCenter, yPeak, z,
-  ]);
-  g.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 3, 0, 1.5, 1.6], 2));
-  g.computeVertexNormals();
-  b.add(g, m.bambooSlats);
+function addGlowPool(b, m, x, y, z, radius) {
+  const g = new THREE.PlaneGeometry(1, 1);
+  b.add(g, m.warmPool, x, y, z, { rx: -Math.PI / 2, sx: radius * 2, sy: radius * 2, sz: 1 });
   g.dispose();
+}
+
+/** Triangle pignon en bambou clair-voie aux UV non déformées (normale +Z ou -Z). */
+function addBambooGable(b, m, xCenter, halfWLeft, halfWRight, yBase, yPeak, z, flip = false, material = null) {
+  const isThatch = material === m.thatch;
+  const g = getGableTriangleGeo(halfWLeft, halfWRight, yBase, yPeak, isThatch ? 2.8 : 1.44, isThatch ? 2.4 : 2.0, flip);
+  b.add(g, material || m.bambooSlats, xCenter, 0, z);
 }
 
 export function buildArchitecture(scene, b, m, textures, fx) {
@@ -42,332 +62,395 @@ export function buildArchitecture(scene, b, m, textures, fx) {
   arch.name = 'architecture';
   scene.add(arch);
 
-  // Halo group pour l'extérieur immédiat (créé sur place pour utiliser les meshes fusionnés ensuite)
   const geomGroup = new THREE.Group();
   geomGroup.name = 'restaurant-shell';
   arch.add(geomGroup);
 
   /* ================================================================= */
-  /* SOLS : sable tropical partout + carrelage ardoise sous la paillote   */
+  /* SOLS : sable tropical + ardoise grise satinée de la véranda          */
   /* ================================================================= */
-  const sandGround = new THREE.Mesh(new THREE.PlaneGeometry(130, 140), m.sand);
+  const sandGround = new THREE.Mesh(new THREE.PlaneGeometry(135, 145), m.sand);
   sandGround.rotation.x = -Math.PI / 2;
-  sandGround.position.set(0, -0.04, -15);
+  sandGround.position.set(0, -0.012, -15);
   sandGround.receiveShadow = true;
   arch.add(sandGround);
 
-  // Dallage carrelage gris ardoise sombre (photo 1 : véranda)
-  const slateFloorMat = new THREE.MeshStandardMaterial({
-    map: cloneTexture(textures.slate, 5.5, 17),
-    roughness: 0.68,
-    color: '#DFE4E5',
-  });
-  const hallFloor = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.08, 48.5), slateFloorMat);
-  hallFloor.position.set(0.3, -0.015, -8.75);
+  // Dallage ardoise (~50 cm) légèrement satiné qui capte les reflets chauds des suspensions (photo 4)
+  const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(16.8, 48.8), m.slateFloor);
+  hallFloor.rotation.x = -Math.PI / 2;
+  hallFloor.position.set(0.3, 0, -8.75);
   hallFloor.receiveShadow = true;
   arch.add(hallFloor);
+  // Sous-dalle ardoise (petite épaisseur visible en coupe sur le sable, dessous de l'ardoise à y=0)
+  b.box(m.mortar, 16.8, 0.04, 48.8, 0.3, -0.025, -8.75);
 
-  // Chemin dallé de l'entrée jusqu'au pavillon
-  const pathMat = new THREE.MeshStandardMaterial({
-    map: cloneTexture(textures.slate, 2, 4),
-    roughness: 0.75,
-    color: '#D8CFC0',
-  });
-  const entrancePath = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.06, 17), pathMat);
-  entrancePath.position.set(0, -0.01, 22.5);
+  // Chemin dallé de l'entrée
+  const entrancePath = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 16.5), m.slatePath);
+  entrancePath.rotation.x = -Math.PI / 2;
+  entrancePath.position.set(0, 0, 23.5);
   entrancePath.receiveShadow = true;
   arch.add(entrancePath);
+  b.box(m.mortar, 6.5, 0.04, 16.5, 0, -0.025, 23.5);
+  // Bordures en pierre naturelle le long du chemin
+  for (const bx of [-3.42, 3.42]) {
+    b.box(m.stoneBorder, 0.18, 0.09, 16.6, bx, -0.005, 23.5);
+  }
 
-  // Pas japonais / pierres dans la cour sablonneuse (photo 11)
-  for (let z = -33; z >= -52; z -= 2.2) {
-    b.box(m.stoneBorder, 1.5, 0.06, 1.0, (Math.round(Math.abs(z)) % 4 === 0 ? -0.35 : 0.35), -0.01, z, { ry: z * 0.1 });
+  // Pas japonais / dalles dans la cour sablée (photo 11)
+  let stepIdx = 0;
+  for (let z = -33.5; z >= -52.5; z -= 2.1, stepIdx++) {
+    const x = stepIdx % 2 === 0 ? -0.28 : 0.28;
+    b.box(m.pathStone, 1.35, 0.05, 1.05, x, -0.006, z, { ry: (stepIdx % 2 === 0 ? 1 : -1) * 0.03 });
   }
 
   /* ================================================================= */
-  /* GRAND PAVILLON PRINCIPAL SOUS CHAUME (z de +15 à -33, x de -7.5 à +8.1) */
+  /* GRAND PAVILLON SOUS CHAUME : structure bois + rafters + chaume      */
+  /* z de +15.5 (façade triangulaire) à -33, x de -8.7 à +9.3            */
   /* ================================================================= */
   const hallXCenter = 0.3;
-  const xLeftEave = -8.7;
-  const xRightEave = 9.3;
+  const xLeftEave = -8.85;
+  const xRightEave = 9.45;
   const yEave = 4.65;
   const yRidge = 8.6;
   const hallZFront = 15.5;
   const hallZBack = -33.0;
+  const zMidHall = (hallZFront + hallZBack) / 2;
+  const hallLen = hallZFront - hallZBack;
 
-  // Les deux grands pans de toit en paille
-  addRoofSlope(b, m.thatch, xLeftEave, yEave, hallXCenter, yRidge, hallZFront, hallZBack, 0.36);
-  addRoofSlope(b, m.thatch, hallXCenter, yRidge, xRightEave, yEave, hallZFront, hallZBack, 0.36);
+  // Sous-toiture / intrados en nattes de chaume (orientée vers le bas de la salle)
+  const soffitL = getSlopeSurface({
+    xTop: hallXCenter, yTop: yRidge - 0.36, xBot: xLeftEave - 0.1, yBot: yEave - 0.18,
+    zMin: hallZBack - 0.2, zMax: hallZFront + 0.2, uvScaleU: 2.6, uvScaleV: 2.2, facingUp: false, segsSlope: 8, segsZ: 12, waveAmp: 0.01,
+  });
+  const soffitR = getSlopeSurface({
+    xTop: hallXCenter, yTop: yRidge - 0.36, xBot: xRightEave + 0.1, yBot: yEave - 0.18,
+    zMin: hallZBack - 0.2, zMax: hallZFront + 0.2, uvScaleU: 2.6, uvScaleV: 2.2, facingUp: false, segsSlope: 8, segsZ: 12, waveAmp: 0.01,
+  });
+  b.add(soffitL, m.thatchUnder, 0, 0, 0);
+  b.add(soffitR, m.thatchUnder, 0, 0, 0);
 
-  // Faîtage rond en paille épaisse + poutre faîtière en bois
-  b.cylinder(m.thatchDark, 0.48, 0.48, Math.abs(hallZFront - hallZBack) + 0.5, hallXCenter, yRidge + 0.15, (hallZFront + hallZBack) / 2,
-    { rx: Math.PI / 2 }, 16);
-  b.box(m.woodDark, 0.32, 0.36, Math.abs(hallZFront - hallZBack), hallXCenter, yRidge - 0.52, (hallZFront + hallZBack) / 2);
+  // Faîtage : poutre faîtière bois + sac de chaume arrondi
+  b.box(m.woodDark, 0.34, 0.38, hallLen + 0.6, hallXCenter, yRidge - 0.62, zMidHall);
+  addThatchRoll(b, m.thatchDark, hallXCenter, yRidge + 0.06, zMidHall, hallLen + 0.8, 0.5, 'z');
+  // Double bambou de protection sur le faîtage
+  b.cylinder(m.bambooBrown, 0.06, 0.06, hallLen + 0.9, hallXCenter - 0.34, yRidge + 0.36, zMidHall, { rx: Math.PI / 2 }, 8);
+  b.cylinder(m.bambooBrown, 0.06, 0.06, hallLen + 0.9, hallXCenter + 0.34, yRidge + 0.36, zMidHall, { rx: Math.PI / 2 }, 8);
 
-  // Chevrons inclinés en bois/bambou apparents sous le chaume (photo 1)
-  for (let z = hallZFront - 0.6; z >= hallZBack + 0.4; z -= 1.65) {
-    b.pole(m.bambooBrown, xLeftEave, yEave - 0.25, z, hallXCenter, yRidge - 0.55, z, 0.068, 7);
-    b.pole(m.bambooBrown, hallXCenter, yRidge - 0.55, z, xRightEave, yEave - 0.25, z, 0.068, 7);
+  // Chevrons / rafters en bois sombre rapprochés (tous les ~0.92 m — signature du plafond photo 4 !)
+  const rafterZs = [];
+  for (let z = hallZFront - 0.35; z >= hallZBack + 0.25; z -= 0.92) rafterZs.push(z);
+  for (const z of rafterZs) {
+    b.pole(m.bambooBrown, xLeftEave - 0.05, yEave - 0.34, z, hallXCenter, yRidge - 0.45, z, 0.062, 7, 0.05);
+    b.pole(m.bambooBrown, hallXCenter, yRidge - 0.45, z, xRightEave + 0.05, yEave - 0.34, z, 0.05, 7, 0.062);
   }
 
-  // Pannes longitudinales en bambou sur chaque versant (lignes parallèles caractéristiques de la photo 1)
-  for (const t of [0.14, 0.3, 0.46, 0.62, 0.8, 0.95]) {
+  // Pannes / lattis de bambou clair parallèles à l'égout (visibles sous le chaume entre les chevrons, photo 4)
+  for (let k = 1; k <= 13; k++) {
+    const t = k / 14; // 0 = faîtage, 1 = égout
     const xl = hallXCenter + (xLeftEave - hallXCenter) * t;
-    const yl = yRidge + (yEave - yRidge) * t - 0.56;
+    const yl = (yRidge - 0.32) + ((yEave - 0.2) - (yRidge - 0.32)) * t;
     const xr = hallXCenter + (xRightEave - hallXCenter) * t;
-    const yr = yRidge + (yEave - yRidge) * t - 0.56;
-    b.cylinder(m.bamboo, 0.075, 0.075, Math.abs(hallZFront - hallZBack), xl, yl, (hallZFront + hallZBack) / 2,
-      { rx: Math.PI / 2 }, 8);
-    b.cylinder(m.bamboo, 0.075, 0.075, Math.abs(hallZFront - hallZBack), xr, yr, (hallZFront + hallZBack) / 2,
-      { rx: Math.PI / 2 }, 8);
+    b.cylinder(m.bamboo, 0.036, 0.036, hallLen, xl, yl, zMidHall, { rx: Math.PI / 2 }, 6);
+    b.cylinder(m.bamboo, 0.036, 0.036, hallLen, xr, yl, zMidHall, { rx: Math.PI / 2 }, 6);
   }
 
-  // Bandeaux périphériques en claire-voie de bambou sous l'égout (très présents sur l'enseigne/photo 5)
-  for (const xx of [xLeftEave + 0.05, xRightEave - 0.05]) {
-    b.box(m.bambooSlats, 0.1, 0.48, Math.abs(hallZFront - hallZBack), xx, yEave - 0.16, (hallZFront + hallZBack) / 2);
+  // Surface extérieure de chaume bien épaisse (normales pointant vers le ciel, UV faîtage -> égout)
+  const thatchL = getSlopeSurface({
+    xTop: hallXCenter, yTop: yRidge + 0.08, xBot: xLeftEave - 0.35, yBot: yEave - 0.02,
+    zMin: hallZBack - 0.35, zMax: hallZFront + 0.38, uvScaleU: 2.9, uvScaleV: 2.7,
+    facingUp: true, segsSlope: 28, segsZ: 64, waveAmp: 0.035,
+  });
+  const thatchR = getSlopeSurface({
+    xTop: hallXCenter, yTop: yRidge + 0.08, xBot: xRightEave + 0.35, yBot: yEave - 0.02,
+    zMin: hallZBack - 0.35, zMax: hallZFront + 0.38, uvScaleU: 2.9, uvScaleV: 2.7,
+    facingUp: true, segsSlope: 28, segsZ: 64, waveAmp: 0.035,
+  });
+  b.add(thatchL, m.thatch, 0, 0, 0);
+  b.add(thatchR, m.thatch, 0, 0, 0);
+
+  // Pôles en bambou posés sur le chaume (contreventement traditionnel visible photos 3 & 5)
+  for (const t of [0.22, 0.42, 0.62, 0.82, 0.96]) {
+    const xl = hallXCenter + ((xLeftEave - 0.35) - hallXCenter) * t;
+    const yl = (yRidge + 0.08) + ((yEave - 0.02) - (yRidge + 0.08)) * t + 0.065;
+    const xr = hallXCenter + ((xRightEave + 0.35) - hallXCenter) * t;
+    b.cylinder(m.bambooBrown, 0.042, 0.042, hallLen + 0.65, xl, yl, zMidHall, { rx: Math.PI / 2 }, 7);
+    b.cylinder(m.bambooBrown, 0.042, 0.042, hallLen + 0.65, xr, yl, zMidHall, { rx: Math.PI / 2 }, 7);
   }
 
-  // Pignons triangulaires en bambou à l'avant et à l'arrière
-  addBambooGable(b, m, hallXCenter, hallXCenter - xLeftEave - 0.2, yEave - 0.05, yRidge - 0.6, hallZFront + 0.12);
-  addBambooGable(b, m, hallXCenter, xRightEave - hallXCenter - 0.2, yEave - 0.05, yRidge - 0.6, hallZFront - 0.02);
+  // Lisières épaisses de chaume (tranche de 0.45 m visible sous les brins) + franges de tiges sur les deux égouts !
+  for (const [ex, sgn] of [[xLeftEave - 0.32, -1], [xRightEave + 0.32, 1]]) {
+    // Bandeau rond de bambou de chantier sous l'égout + franges tombantes
+    b.cylinder(m.bambooBrown, 0.09, 0.09, hallLen + 0.6, ex - sgn * 0.08, yEave - 0.42, zMidHall, { rx: Math.PI / 2 }, 10);
+    addThatchFringeBand(b, m, ex, yEave + 0.02, hallZFront + 0.4, ex, yEave - 0.03, hallZBack - 0.36, 0.64, 1.5);
+    addThatchFringeBand(b, m, ex - sgn * 0.14, yEave - 0.06, hallZBack - 0.36, ex - sgn * 0.14, yEave - 0.02, hallZFront + 0.4, 0.42, 1.4);
+    // Bandeau clair-voie sous égout
+    addClaireVoieBox(b, m, 0.08, 0.42, hallLen, ex - sgn * 0.2, yEave - 0.36, zMidHall);
+  }
 
-  // Poteaux en bambou (regroupés par 3 tiges) et poutres transversales
-  const leftPostZ = [14, 9.5, 5, 0.5, -4, -8.5, -12, -22, -26.5, -31]; // ouverture grill entre -12 et -22
+  // Pignons triangulaires clair-voie (avant + arrière) avec charpente bambou apparente
+  addBambooGable(b, m, hallXCenter, hallXCenter - xLeftEave - 0.4, xRightEave - hallXCenter + 0.4, yEave - 0.12, yRidge - 0.28, hallZFront + 0.06, false, m.thatch);
+  addBambooGable(b, m, hallXCenter, hallXCenter - xLeftEave - 0.4, xRightEave - hallXCenter + 0.4, yEave - 0.12, yRidge - 0.28, hallZBack - 0.06, true);
+
+  // Charpente du pignon avant (z = hallZFront + 0.12) : poutre sablière et chevrons de rives épais en bambou
+  const gzFront = hallZFront + 0.12;
+  b.pole(m.bambooBrown, xLeftEave - 0.1, yEave - 0.08, gzFront, xRightEave + 0.1, yEave - 0.08, gzFront, 0.14, 10);
+  b.pole(m.bambooBrown, xLeftEave - 0.3, yEave - 0.05, gzFront + 0.05, hallXCenter, yRidge - 0.05, gzFront + 0.05, 0.12, 10);
+  b.pole(m.bambooBrown, hallXCenter, yRidge - 0.05, gzFront + 0.05, xRightEave + 0.3, yEave - 0.05, gzFront + 0.05, 0.12, 10);
+  // Franges de chaume le long des deux rives du pignon avant (chevauchement en paille)
+  addThatchFringeBand(b, m, xLeftEave - 0.35, yEave + 0.04, gzFront + 0.12, hallXCenter, yRidge + 0.12, gzFront + 0.12, 0.48, 1.35);
+  addThatchFringeBand(b, m, hallXCenter, yRidge + 0.12, gzFront + 0.12, xRightEave + 0.35, yEave + 0.04, gzFront + 0.12, 0.48, 1.35);
+
+  // Entraits et king-post du pignon avant (derrière l'enseigne, très réaliste)
+  b.pole(m.bambooBrown, hallXCenter, yEave - 0.05, hallZFront + 0.16, hallXCenter, yRidge - 0.3, hallZFront + 0.16, 0.08, 8);
+  b.pole(m.bambooBrown, hallXCenter - 3.8, yEave - 0.05, hallZFront + 0.16, hallXCenter, yRidge - 1.5, hallZFront + 0.16, 0.065, 8);
+  b.pole(m.bambooBrown, hallXCenter + 3.8, yEave - 0.05, hallZFront + 0.16, hallXCenter, yRidge - 1.5, hallZFront + 0.16, 0.065, 8);
+
+  // Poteaux en bambou (groupes naturels de cannes liées par des ligatures sombres + soubassements pierre)
+  const leftPostZ = [14, 9.5, 5, 0.5, -4, -8.5, -12, -22, -26.5, -31];
   const rightPostZ = [14, 9.5, 5, 0.5, -4, -8.5, -13, -17.5, -22, -26.5, -31];
 
-  const buildColumnCluster = (x, z) => {
-    b.cylinder(m.bamboo, 0.13, 0.15, 4.7, x, 2.35, z, {}, 12);
-    b.cylinder(m.bamboo, 0.085, 0.095, 4.3, x + 0.18, 2.15, z + 0.08, {}, 10);
-    b.cylinder(m.bambooBrown, 0.075, 0.085, 3.9, x - 0.15, 1.95, z + 0.14, {}, 10);
-    // Ligatures sombres à 2 hauteurs (laisses tressées)
-    for (const ly of [1.1, 3.8]) {
-      b.cylinder(m.woodDark, 0.2, 0.2, 0.09, x + 0.02, ly, z + 0.04, {}, 10);
+  const buildColumnCluster = (x, z, dirIn) => {
+    b.cylinder(m.bamboo, 0.115, 0.13, 4.65, x, 2.32, z, {}, 12);
+    b.cylinder(m.bamboo, 0.072, 0.082, 4.25, x + dirIn * 0.17, 2.12, z + 0.1, {}, 10);
+    b.cylinder(m.bambooBrown, 0.068, 0.078, 3.9, x - dirIn * 0.14, 1.95, z + 0.12, {}, 10);
+    // Socles de pierre carrés biseautés et liens de cordelette
+    b.cylinder(m.stoneBorder, 0.22, 0.27, 0.24, x + 0.01, 0.12, z + 0.04, {}, 8);
+    for (const ly of [1.05, 3.75]) {
+      b.cylinder(m.rope, 0.185, 0.185, 0.11, x + 0.015, ly, z + 0.05, {}, 12);
     }
-    // Contrefiche diagonale d'équerre du sommet du poteau vers le toit
-    b.pole(m.bambooBrown, x, 3.5, z, x + (x < 0 ? 2.1 : -2.1), 5.2, z, 0.06, 8);
+    // Contrefiche diagonale vers l'entrait
+    b.pole(m.bambooBrown, x, 3.45, z, x + dirIn * 2.0, 4.85, z, 0.055, 8);
   };
+  leftPostZ.forEach((z) => buildColumnCluster(-7.5, z, 1));
+  rightPostZ.forEach((z) => buildColumnCluster(8.1, z, -1));
 
-  leftPostZ.forEach((z) => buildColumnCluster(-7.5, z));
-  rightPostZ.forEach((z) => buildColumnCluster(8.1, z));
-
-  // Longues sablières horizontales le long des rangées de poteaux
   for (const x of [-7.5, 8.1]) {
-    b.cylinder(m.bambooBrown, 0.1, 0.1, 47, x, 4.55, -9, { rx: Math.PI / 2 }, 10);
+    b.cylinder(m.bambooBrown, 0.095, 0.095, 47, x, 4.48, -9, { rx: Math.PI / 2 }, 10);
   }
 
-  // Entraits horizontaux transversaux + suspensions rotin chaudes le long de l'allée
+  // Entraits horizontaux + suspensions rotin chaudes (bientôt réchauffées par m.warmPool au sol)
   const beamZList = [13, 8.5, 4, -0.5, -5, -9.5, -14, -22.5, -27, -31.5];
   beamZList.forEach((z, idx) => {
-    b.cylinder(m.wood, 0.12, 0.12, 16.4, 0.3, 4.85, z, { rz: Math.PI / 2 }, 10);
-    // Suspension centrale en rotin tressé, comme sur la photo de la véranda
-    b.scope(0.3, 4.85, z, {}, () => {
-      const off = addPendantLamp(b, m, { drop: 1.25 + (idx % 2) * 0.25, radius: 0.36 });
-      fx.lampPoints.push(new THREE.Vector3(0.3 + off.dx, 4.85 + off.dy, z + off.dz));
+    b.cylinder(m.woodDark, 0.105, 0.105, 16.2, 0.3, 4.78, z, { rz: Math.PI / 2 }, 10);
+    b.scope(0.3, 4.78, z, {}, () => {
+      const off = addPendantLamp(b, m, { drop: 1.28 + (idx % 2) * 0.22, radius: 0.38 });
+      fx.lampPoints.push(new THREE.Vector3(0.3 + off.dx, 4.78 + off.dy, z + off.dz));
+      addGlowPool(b, m, 0.3, 0.014, z, 1.9);
     });
-    // Suspsensions secondaires décentrées pour rythmer la salle
     for (const lx of [-4.4, 4.6]) {
-      b.scope(lx, 4.55, z - 2.2, {}, () => {
-        const off = addPendantLamp(b, m, { drop: 1.05, radius: 0.28 });
-        fx.lampPoints.push(new THREE.Vector3(lx + off.dx, 4.55 + off.dy, z - 2.2 + off.dz));
+      b.scope(lx, 4.45, z - 2.2, {}, () => {
+        const off = addPendantLamp(b, m, { drop: 1.0, radius: 0.29 });
+        fx.lampPoints.push(new THREE.Vector3(lx + off.dx, 4.45 + off.dy, z - 2.2 + off.dz));
       });
+      // Lueurs douces sur l'ardoise sous les suspensions latérales (posées sur le sol, jamais en l'air)
+      addGlowPool(b, m, lx < 0 ? -5.5 : 4.5, 0.014, z - 2.2, 1.35);
     }
   });
 
-  /* ================================================================= */
-  /* MURS DE FRESCO BAMBOUS VERTS (photo 7)                               */
-  /* Panneaux 5.0 m × 2.5 m (ratio 2:1 exact du canvas 1024×512)          */
-  /* ================================================================= */
+  /* Murs de fresque bambous verts (photo 8 salon-banquettes-rouges) */
   const addMuralSection = (zFirstCenter, count) => {
-    const startX = -7.65;
-    // Longueur totale et position de la dalle basse / rail haut
     const totalLen = count * 5.0;
     const zCenter = zFirstCenter - (count - 1) * 2.5;
-    // Plinthe et couronnement en bois
-    b.box(m.woodDark, 0.2, 0.28, totalLen + 0.3, -7.6, 0.14, zCenter);
-    b.box(m.wood, 0.24, 0.14, totalLen + 0.3, -7.6, 2.84, zCenter);
-    // Mur arrière plein (couleur vert lime douce comme la photo 7)
-    b.box(m.limeWall, 0.18, 2.6, totalLen, -7.7, 1.4, zCenter);
-    // Claire-voie de bambou au-dessus de la fresque
-    b.box(m.bambooSlats, 0.09, 1.5, totalLen, -7.62, 3.65, zCenter);
+    b.box(m.woodDark, 0.22, 0.26, totalLen + 0.3, -7.62, 0.15, zCenter);
+    b.box(m.wood, 0.24, 0.13, totalLen + 0.3, -7.62, 2.86, zCenter);
+    b.box(m.limeWall, 0.16, 2.62, totalLen, -7.72, 1.4, zCenter);
+    addClaireVoieBox(b, m, 0.08, 1.45, totalLen, -7.64, 3.65, zCenter);
 
-    for (let i = 0; i < count; i++) {
-      const zc = zFirstCenter - i * 5.0;
-      // Toile de fresque bambous tournée vers l'intérieur (+X)
-      const pg = new THREE.PlaneGeometry(5.0, 2.5);
-      b.add(pg, m.mural, -7.59, 1.5, zc, { ry: Math.PI / 2 });
-      pg.dispose();
-      // Montant bois vertical séparant deux panneaux
-      b.box(m.wood, 0.12, 2.9, 0.12, -7.53, 1.45, zc + 2.5);
+    // Un seul pan de fresque continu (pas de coupure/papier peint répété tous les 5 m)
+    const pg = new THREE.PlaneGeometry(totalLen, 2.5);
+    const uvAttr = pg.attributes.uv;
+    for (let u = 0; u < uvAttr.count; u++) uvAttr.setX(u, uvAttr.getX(u) * (totalLen / 5.0));
+    b.add(pg, m.mural, -7.61, 1.5, zCenter, { ry: Math.PI / 2 });
+    pg.dispose();
+    for (let i = 0; i <= count; i++) {
+      b.box(m.wood, 0.12, 2.75, 0.1, -7.55, 1.45, zFirstCenter + 2.5 - i * 5.0);
     }
-    b.box(m.wood, 0.12, 2.9, 0.12, -7.53, 1.45, zFirstCenter - (count - 1) * 5.0 - 2.5);
+    b.box(m.wood, 0.14, 2.9, 0.12, -7.55, 1.45, zFirstCenter - (count - 1) * 5.0 - 2.5);
   };
+  addMuralSection(10.5, 5); // z = 13 à -12 (laisse la baie du grill -12 à -22 ouverte vers l'extérieur !)
 
-  // Section A : dès l'entrée jusqu'à l'ouverture grill (z = 13 à -12)
-  addMuralSection(10.5, 5);
-
-  /* ================================================================= */
-  /* AMÉNAGEMENT INTÉRIEUR : tables en tranche de bois et chaises (photo 1) */
-  /* Corridors laissés libres au centre (x ∈ [-2.4, +2.4]).              */
-  /* ================================================================= */
-  // Banquettes bois + coussins rouges contre le mur bambous (partie avant de la salle)
+  /* Aménagement de la salle : banquettes bois à coussins rouges + tables lames bois + chaises fil de fer rouge */
   for (const zc of [8.6, 3.4, -1.8, -7.0]) {
-    b.scope(-6.95, 0, zc, { ry: Math.PI / 2 }, () => {
-      addBanquetteBois(b, m, 4.1);
-    });
-    // Longue table bois devant la banquette (w dans Z)
+    b.scope(-6.95, 0, zc, { ry: Math.PI / 2 }, () => addBanquetteBois(b, m, 4.1));
     b.scope(-5.65, 0, zc, { ry: Math.PI / 2 }, () => {
       addSlatTable(b, m, { w: 3.6, d: 0.95, h: 0.77 });
-      // Assiettes et boissons sur les tables (texturées proprement)
+      // Tables de banquettes garnies comme sur les vraies photos de la véranda
+      for (const [px, pz, r] of [[-1.05, 0.04, 0.2], [0.9, -0.05, -0.3]]) {
+        b.scope(px, 0.77, pz, { ry: r }, () => addPlateOfFish(b, m));
+      }
+      addTableDrink(b, m, 0.0, -0.2, true, 0.77);
+      addTableDrink(b, m, -0.25, 0.2, false, 0.77);
     });
-    // Chaises fil de fer rouge / noir de l'autre côté de la table
     for (const dz of [-1.1, 0.15, 1.3]) {
-      b.scope(-4.65, 0, zc + dz, { ry: -Math.PI / 2 }, () => addWireChair(b, m));
+      b.scope(-4.95, 0, zc + dz, { ry: -Math.PI / 2 }, () => addWireChair(b, m));
     }
-    // Petits verres sur table
-    b.cylinder(m.glassClear, 0.038, 0.033, 0.14, -5.7, 0.85, zc - 0.6, {}, 10);
-    b.cylinder(m.glassClear, 0.038, 0.033, 0.14, -5.5, 0.85, zc + 0.7, {}, 10);
   }
 
   return { arch, geomGroup };
 }
 
-/** Tables rondes en tranche de bois + chaises variées (importé séparément pour éviter cycles lourds). */
+/** Tables rondes en tranche de bois brut + chaises variées (terracotta moulées et fil de fer). */
 export function populateRoundTables(b, m, addLiveEdgeTable) {
   const roundTables = [
+    { x: -3.1, z: 11.4, r: 0.75, seed: 5, mix: 'wireTrunk', angles: [0.4, 1.5, 2.6] },
     { x: 4.5, z: 11.6, r: 0.88, seed: 2, mix: 'terra' },
     { x: 4.6, z: 6.4, r: 0.88, seed: 3, mix: 'wire' },
-    { x: 4.5, z: 1.2, r: 0.92, seed: 4, mix: 'mix' },
-    { x: 4.6, z: -15.8, r: 0.92, seed: 6, mix: 'terra' },
+    { x: 4.5, z: 1.2, r: 0.88, seed: 4, mix: 'mix' },
+    { x: 4.6, z: -15.8, r: 0.88, seed: 6, mix: 'terra' },
     { x: 4.6, z: -20.8, r: 0.88, seed: 7, mix: 'mix' },
   ];
   roundTables.forEach((t, ti) => {
-    b.scope(t.x, 0, t.z, { ry: ti * 0.8 }, () => {
-      addLiveEdgeTable(b, m, { radius: t.r, height: 0.77, legs: t.mix === 'terra' ? 'metal' : 'wood', seed: t.seed });
+    b.scope(t.x, 0, t.z, { ry: t.mix === 'wireTrunk' ? 0.35 : ti * 0.8 }, () => {
+      addLiveEdgeTable(b, m, { radius: t.r, height: 0.77, legs: t.mix === 'wireTrunk' ? 'trunk' : 'wood', seed: t.seed });
     });
-    // 4 chaises autour de chaque table, orientées vers le centre
-    for (let k = 0; k < 4; k++) {
-      const a = k * (Math.PI / 2) + 0.45 + ti * 0.3;
-      const dist = t.r + 0.42;
+    // Assiette & boissons posées sur le plateau (y = 0.77)
+    b.scope(t.x, 0, t.z, { ry: ti * 0.7 }, () => {
+      b.scope(0.16, 0.77, 0.14, { ry: 0.3 }, () => addPlateOfFish(b, m));
+      addTableDrink(b, m, -0.22, -0.16, true, 0.77);
+      addTableDrink(b, m, -0.12, 0.26, false, 0.77);
+    });
+    const angs = t.angles || [0, 1, 2, 3].map((k) => k * (Math.PI / 2) + 0.45 + ti * 0.3);
+    angs.forEach((a, k) => {
+      const dist = t.r + 0.38;
       const cx = t.x + Math.sin(a) * dist;
       const cz = t.z + Math.cos(a) * dist;
       b.scope(cx, 0, cz, { ry: a + Math.PI }, () => {
-        if (t.mix === 'terra') addTerracottaChair(b, m, k);
-        else if (t.mix === 'wire') addWireChair(b, m);
-        else if (k % 2 === 0) addTerracottaChair(b, m, k % 2);
-        else addWireChair(b, m);
+        if (t.mix === 'wireTrunk' || t.mix === 'wire') addWireChair(b, m);
+        else if (t.mix === 'terra') addTerracottaChair(b, m, k);
+        else if (k % 2 === 1) addWireChair(b, m);
+        else addTerracottaChair(b, m, k % 2);
       });
-    }
+    });
   });
 }
 
-/** Salon Bambou (fin de hall, z = -22 à -32, photo 7). */
+/** Salon Bambou (z = -22 à -32 côté x = -7.6, photo 8). */
 export function buildSalonBambou(b, m, fx) {
   const totalLen = 10.0;
   const zCenter = -27.0;
-  // Décors muraux vert bambou x = -7.6, longueur z de -22 à -32
-  b.box(m.woodDark, 0.2, 0.28, totalLen + 0.3, -7.6, 0.14, zCenter);
-  b.box(m.wood, 0.24, 0.14, totalLen + 0.3, -7.6, 2.84, zCenter);
-  b.box(m.limeWall, 0.18, 2.6, totalLen, -7.7, 1.4, zCenter);
-  b.box(m.bambooSlats, 0.09, 1.5, totalLen, -7.62, 3.65, zCenter);
-  for (const zc of [-24.5, -29.5]) {
-    const pg = new THREE.PlaneGeometry(5.0, 2.5);
-    b.add(pg, m.mural, -7.59, 1.5, zc, { ry: Math.PI / 2 });
+  b.box(m.woodDark, 0.2, 0.26, totalLen + 0.3, -7.62, 0.15, zCenter);
+  b.box(m.wood, 0.24, 0.13, totalLen + 0.3, -7.62, 2.86, zCenter);
+  b.box(m.limeWall, 0.16, 2.62, totalLen, -7.72, 1.4, zCenter);
+  addClaireVoieBox(b, m, 0.08, 1.45, totalLen, -7.64, 3.65, zCenter);
+
+  {
+    const pg = new THREE.PlaneGeometry(totalLen, 2.5);
+    const uvAttr = pg.attributes.uv;
+    for (let u = 0; u < uvAttr.count; u++) uvAttr.setX(u, uvAttr.getX(u) * (totalLen / 5.0) + 0.37);
+    b.add(pg, m.mural, -7.61, 1.5, zCenter, { ry: Math.PI / 2 });
     pg.dispose();
   }
-  b.box(m.wood, 0.12, 2.9, 0.12, -7.53, 1.45, -22.0);
-  b.box(m.wood, 0.12, 2.9, 0.12, -7.53, 1.45, -27.0);
-  b.box(m.wood, 0.12, 2.9, 0.12, -7.53, 1.45, -32.0);
+  for (const zc of [-22.0, -27.0, -32.0]) {
+    b.box(m.wood, 0.14, 2.9, 0.12, -7.55, 1.45, zc);
+  }
 
-  // Les fameuses banquettes bois à coussins rouges (photo 7)
   for (const zc of [-24.6, -29.3]) {
-    b.scope(-6.95, 0, zc, { ry: Math.PI / 2 }, () => {
-      addBanquetteBois(b, m, 4.2);
-    });
-    b.scope(-5.65, 0, zc, { ry: Math.PI / 2 }, () => {
-      addSlatTable(b, m, { w: 3.7, d: 0.96, h: 0.77 });
-    });
+    b.scope(-6.95, 0, zc, { ry: Math.PI / 2 }, () => addBanquetteBois(b, m, 4.2));
+    b.scope(-5.65, 0, zc, { ry: Math.PI / 2 }, () => addSlatTable(b, m, { w: 3.7, d: 0.96, h: 0.77 }));
     for (const dz of [-1.15, 0.05, 1.25]) {
-      b.scope(-4.65, 0, zc + dz, { ry: -Math.PI / 2 }, () => addWireChair(b, m));
+      b.scope(-4.95, 0, zc + dz, { ry: -Math.PI / 2 }, () => addWireChair(b, m));
     }
   }
 
-  // Suspensions de salon dédiées juste au-dessus des tables
   for (const z of [-24.5, -29.5]) {
-    b.scope(-5.4, 4.85, z, {}, () => {
+    b.scope(-5.4, 4.78, z, {}, () => {
       const off = addPendantLamp(b, m, { drop: 1.95, radius: 0.38 });
-      fx.lampPoints.push(new THREE.Vector3(-5.4 + off.dx, 4.85 + off.dy, z + off.dz));
+      fx.lampPoints.push(new THREE.Vector3(-5.4 + off.dx, 4.78 + off.dy, z + off.dz));
     });
+    // Fausse suspension lumineuse centrale douce déjà sur salle
   }
 }
 
 /* ================================================================= */
-/* PAÏLOTES CONIQUES DE LA COUR EXTÉRIEURE (photo 11 & 12)              */
+/* PAÏLOTE HIP-ROOF À 4 PANS DE LA COUR (photos 5 & 11 : toits à pans  */
+/* sur poteaux de bois sombre, chaume épais à lisières hérissées !)     */
 /* ================================================================= */
 export function addPaillote(b, m, fx, { cx, cz, radius = 3.5, postH = 3.1, peakH = 6.4, seed = 0 }) {
-  b.scope(cx, 0, cz, { ry: seed * 0.4 }, () => {
-    const postRing = radius * 0.86;
-    const sides = 8;
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2;
-      const px = Math.sin(a) * postRing;
-      const pz = Math.cos(a) * postRing;
-      b.cylinder(m.bamboo, 0.11, 0.13, postH + 0.2, px, (postH + 0.2) / 2, pz, {}, 10);
-      // Anneau supérieur reliant les poteaux
-      const a2 = ((i + 1) / sides) * Math.PI * 2;
-      const nx = Math.sin(a2) * postRing;
-      const nz = Math.cos(a2) * postRing;
-      const mx = (px + nx) / 2;
-      const mz = (pz + nz) / 2;
-      const segLen = Math.hypot(nx - px, nz - pz);
-      const segAng = Math.atan2(nx - px, nz - pz);
-      b.cylinder(m.bambooBrown, 0.075, 0.075, segLen, mx, postH, mz, { ry: segAng, rx: Math.PI / 2 }, 8);
+  const hutRy = (seed % 2 === 0 ? 0.08 : -0.1) + seed * 0.05;
+  const cRy = Math.cos(hutRy), sRy = Math.sin(hutRy);
+  b.scope(cx, 0, cz, { ry: hutRy }, () => {
+    const postHalf = radius * 0.86; // demi-côté du carré de poteaux
+    const sidesPos = [
+      [-postHalf, -postHalf], [postHalf, -postHalf],
+      [postHalf, postHalf], [-postHalf, postHalf],
+    ];
+
+    // 4 poteaux d'angle en bois massif (photo 11 : poteaux sombres en section carrée avec sabots pierre)
+    for (const [px, pz] of sidesPos) {
+      b.box(m.woodDark, 0.2, postH + 0.15, 0.2, px, (postH + 0.15) / 2, pz);
+      b.box(m.stoneBorder, 0.3, 0.22, 0.3, px, 0.11, pz);
+    }
+    // Pannes carrées horizontales reliant les poteaux + poteau central intermédiaire sur grands côtés
+    for (let i = 0; i < 4; i++) {
+      const [x1, z1] = sidesPos[i];
+      const [x2, z2] = sidesPos[(i + 1) % 4];
+      b.pole(m.wood, x1, postH - 0.04, z1, x2, postH - 0.04, z2, 0.085, 4); // poutre carrée (4 côtés)
+      // Contrefiches d'angle sous la sablière
+      const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+      b.pole(m.wood, x1, postH - 0.85, z1, mx * 0.92 + x1 * 0.08, postH - 0.05, mz * 0.92 + z1 * 0.08, 0.05, 5);
+      // Bancs / chaises autour de la table sous la paillote
     }
 
-    // Toit conique en chaume bien épais
-    const roofR = radius * 1.38;
-    const roofH = peakH - (postH - 0.3);
-    const roofGeo = new THREE.ConeGeometry(roofR, roofH, 16, 3, true);
-    const uv = roofGeo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 6, uv.getY(i) * 2.2);
-    b.add(roofGeo, m.thatch, 0, (postH - 0.3) + roofH / 2, 0);
-    roofGeo.dispose();
+    // Toit à 4 pans : chaume épais extérieur + sous-toit de bambou intérieur visible du dessous !
+    const roofHalf = radius * 1.34; // large débordement caractéristique des paillotes
+    const yEaveRoof = postH - 0.08;
+    const hipOut = getHipRoofGeometry(roofHalf, yEaveRoof, peakH, 3.0, 2.5, true);
+    const hipIn = getHipRoofGeometry(roofHalf - 0.08, yEaveRoof - 0.22, peakH - 0.3, 2.6, 2.2, false);
+    b.add(hipOut, m.thatch, 0, 0, 0);
+    b.add(hipIn, m.thatchUnder, 0, 0, 0);
 
-    // Intérieur du toit : chevrons convergents exacts du sommet vers les poteaux et anneaux de bambou
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2;
-      const ex = Math.sin(a) * (roofR * 0.94);
-      const ez = Math.cos(a) * (roofR * 0.94);
-      b.pole(m.bambooBrown, 0, peakH - 0.25, 0, ex, postH - 0.45, ez, 0.055, 6);
+    // Franges épaisses de chaume tout autour des 4 égouts du toit pyramidal
+    const rF = roofHalf;
+    addThatchFringeBand(b, m, -rF, yEaveRoof + 0.04, rF, rF, yEaveRoof + 0.04, rF, 0.62, 1.35);
+    addThatchFringeBand(b, m, rF, yEaveRoof + 0.04, rF, rF, yEaveRoof + 0.04, -rF, 0.62, 1.35);
+    addThatchFringeBand(b, m, rF, yEaveRoof + 0.04, -rF, -rF, yEaveRoof + 0.04, -rF, 0.62, 1.35);
+    addThatchFringeBand(b, m, -rF, yEaveRoof + 0.04, -rF, -rF, yEaveRoof + 0.04, rF, 0.62, 1.35);
+
+    // Chevronnage intérieur : 4 arêtiers de bois du sommet aux coins + bambous de rafters intermédiaires
+    for (const [px, pz] of [[-rF * 0.92, -rF * 0.92], [rF * 0.92, -rF * 0.92], [rF * 0.92, rF * 0.92], [-rF * 0.92, rF * 0.92]]) {
+      b.pole(m.woodDark, 0, peakH - 0.32, 0, px, yEaveRoof - 0.24, pz, 0.065, 6);
     }
-    for (const [rFrac, ry] of [[0.32, peakH - 0.8], [0.62, postH + 0.45]]) {
-      const ringR = roofR * rFrac;
-      const torusGeo = new THREE.TorusGeometry(ringR, 0.04, 6, 24);
-      b.add(torusGeo, m.bambooBrown, 0, ry, 0, { rx: Math.PI / 2 });
-      torusGeo.dispose();
+    // 2 arêtes intermédiaires par pan (4 pans x 2 = 8 chevrons bambou clair)
+    for (const [ex, ez] of [[0, rF * 0.95], [rF * 0.95, 0], [0, -rF * 0.95], [-rF * 0.95, 0]]) {
+      b.pole(m.bambooBrown, 0, peakH - 0.34, 0, ex, yEaveRoof - 0.23, ez, 0.04, 6);
+    }
+    // Anneaux carrés de purlins bambou sous le toit (perspective chaleureuse en dessous)
+    for (const f of [0.38, 0.68]) {
+      const rr = roofHalf * (1 - f);
+      const ry = (peakH - 0.3) * f + (yEaveRoof - 0.22) * (1 - f) - 0.05;
+      b.pole(m.bamboo, -rr, ry, rr, rr, ry, rr, 0.035, 6);
+      b.pole(m.bamboo, rr, ry, rr, rr, ry, -rr, 0.035, 6);
+      b.pole(m.bamboo, rr, ry, -rr, -rr, ry, -rr, 0.035, 6);
+      b.pole(m.bamboo, -rr, ry, -rr, -rr, ry, rr, 0.035, 6);
     }
 
-    // Petit chapeau de chaume tout en haut du faîtage
-    b.cylinder(m.thatchDark, 0.12, 0.62, 0.85, 0, peakH + 0.2, 0, {}, 12);
-
-    // Lanternes rouges suspendues sous chaque paillote
+    // Chapeau de chaume noué en haut de la pointe + poinçons bambou croisés (tradition paillote !)
+    b.cylinder(m.thatchDark, 0.16, 0.56, 0.95, 0, peakH + 0.22, 0, {}, 12);
     for (let k = 0; k < 3; k++) {
-      const la = (k / 3) * Math.PI * 2 + 0.5;
-      const lx = Math.sin(la) * (postRing * 0.72);
-      const lz = Math.cos(la) * (postRing * 0.72);
-      const worldLX = cx + lx * Math.cos(seed * 0.4) + lz * Math.sin(seed * 0.4);
-      const worldLZ = cz - lx * Math.sin(seed * 0.4) + lz * Math.cos(seed * 0.4);
-      b.scope(lx, postH - 0.55, lz, {}, () => {
-        addRedLantern(b, m, { cord: 0.3 });
-      });
-      fx.lanternPoints.push(new THREE.Vector3(worldLX, postH - 0.55, worldLZ));
+      const a = k * Math.PI / 3 + 0.3;
+      b.pole(m.bambooBrown, -Math.cos(a) * 0.75, peakH - 0.25, -Math.sin(a) * 0.75, Math.cos(a) * 0.75, peakH - 0.25, Math.sin(a) * 0.75, 0.032, 6);
     }
 
-    // Table longue et bancs / chaises à l'intérieur de la paillote
-    b.scope(0, 0, 0, { ry: Math.PI / 2 }, () => {
-      addSlatTable(b, m, { w: 2.8, d: 1.05, h: 0.77 });
-    });
-    b.scope(0, 0, -1.15, { ry: 0 }, () => addBanquetteBois(b, m, 2.8));
-    for (const cxo of [-0.85, 0.15, 1.05]) {
-      b.scope(cxo, 0, 1.25, { ry: Math.PI }, () => addWireChair(b, m));
+    // Lanternes rouges suspendues sous les poutres d'angle (au centre on garde une lanterne principale !)
+    for (const [lx, lz] of [[-postHalf * 0.82, postHalf * 0.82], [postHalf * 0.82, postHalf * 0.82], [0, 0]]) {
+      b.scope(lx, postH - 0.62, lz, {}, () => addRedLantern(b, m, { cord: 0.32 }));
+      const worldLX = cx + lx * cRy + lz * sRy;
+      const worldLZ = cz - lx * sRy + lz * cRy;
+      fx.lanternPoints.push(new THREE.Vector3(worldLX, postH - 0.62, worldLZ));
     }
+    addGlowPool(b, m, cx, 0.012, cz, radius * 1.35);
+
+    // Longue table bois parallèle à la banquette (longueur selon X local) + chaises côté sud
+    b.scope(0, 0, 0, { ry: 0 }, () => {
+      addSlatTable(b, m, { w: 2.8, d: 1.05, h: 0.77 });
+      addGlowPool(b, m, 0, 0.782, 0, 1.05);
+    });
+    b.scope(0, 0, -1.18, { ry: 0 }, () => addBanquetteBois(b, m, 2.8));
+    for (const cxo of [-0.85, 0.15, 1.05]) {
+      b.scope(cxo, 0, 1.28, { ry: Math.PI }, () => addWireChair(b, m));
+    }
+
+    // Petite touffe de fougères près d'un pied de paillote
+    addFernRosette(b, m, { x: -postHalf + 0.15, y: -0.03, z: postHalf + 0.35, scale: 0.75, fronds: 7, seed: seed * 7 + 3 });
   });
 }

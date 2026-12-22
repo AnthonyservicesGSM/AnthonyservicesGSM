@@ -29,12 +29,14 @@ export class ScrollTour {
       pts.push(new THREE.Vector3(...this.keyframes[i + 1].position));
       this.segmentCurves.push(new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5));
     }
-    this.targetCurve = new THREE.CatmullRomCurve3(
-      this.keyframes.map((k) => new THREE.Vector3(...k.target)),
-      false,
-      'centripetal',
-      0.5
-    );
+    // Cibles interpolées PAR SEGMENT (exactement kf[i].target à p = i, synchronisé avec segmentCurves)
+    this.targetSegments = [];
+    for (let i = 0; i < this.keyframes.length - 1; i++) {
+      this.targetSegments.push([
+        new THREE.Vector3(...this.keyframes[i].target),
+        new THREE.Vector3(...this.keyframes[i + 1].target),
+      ]);
+    }
 
     this.anchors = [0, 1, 2, 3, 4, 5];
     this.pTarget = 0;
@@ -243,7 +245,15 @@ export class ScrollTour {
       const seg = Math.min(maxP - 1, Math.max(0, Math.floor(pClamped)));
       this.segmentCurves[seg].getPoint(pClamped - seg, this._camPos);
     }
-    this.targetCurve.getPoint(u, this._lookTarget);
+    if (pClamped >= maxP - 0.00001) {
+      this._lookTarget.set(...this.keyframes[maxP].target);
+    } else {
+      const segT = Math.min(maxP - 1, Math.max(0, Math.floor(pClamped)));
+      const uSeg = pClamped - segT;
+      const sT = uSeg * uSeg * (3 - 2 * uSeg) * 0.45 + uSeg * 0.55;
+      const [ta, tb] = this.targetSegments[segT];
+      this._lookTarget.lerpVectors(ta, tb, sT);
+    }
 
     // Petite respiration organique de la caméra (sauf reduced-motion)
     const sway = this.reducedMotion || this.isDragging ? 0 : Math.sin(elapsed * 0.85) * 0.018;
@@ -261,15 +271,24 @@ export class ScrollTour {
     let pitchOffset = 0;
 
     if (isMobile) {
-      // Sur téléphone : la carte est en bas -> dégager la moitié haute de l'écran
-      pitchOffset = -0.22;
-      yawOffset = 0.04;
+      // Sur téléphone : la carte est en bas -> dégager la moitié haute de l'écran (angle calibré par chapitre)
+      const i0m = Math.floor(pClamped);
+      const i1m = Math.min(maxP, i0m + 1);
+      const fracm = pClamped - i0m;
+      const km0 = this.keyframes[i0m];
+      const km1 = this.keyframes[i1m];
+      const my0 = typeof km0.mobileYaw === 'number' ? km0.mobileYaw : 0.04;
+      const my1 = typeof km1.mobileYaw === 'number' ? km1.mobileYaw : 0.04;
+      const mp0 = typeof km0.mobilePitch === 'number' ? km0.mobilePitch : -0.22;
+      const mp1 = typeof km1.mobilePitch === 'number' ? km1.mobilePitch : -0.22;
+      yawOffset = my0 * (1 - fracm) + my1 * fracm;
+      pitchOffset = mp0 * (1 - fracm) + mp1 * fracm;
     } else {
       // Sur ordinateur : décaler légèrement le point d'intérêt à l'opposé de la carte
       const i0 = Math.floor(pClamped);
       const i1 = Math.min(maxP, i0 + 1);
       const frac = pClamped - i0;
-      const sideVal = (side) => (side === 'left' ? 0.3 : -0.28);
+      const sideVal = (side) => (side === 'left' ? 0.2 : -0.19);
       const baseYaw = sideVal(this.keyframes[i0].side) * (1 - frac) + sideVal(this.keyframes[i1].side) * frac;
       yawOffset = baseYaw * (vw < 1150 ? 0.65 : 1);
       pitchOffset = 0;

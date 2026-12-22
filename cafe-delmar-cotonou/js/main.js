@@ -18,6 +18,8 @@ import {
 } from './data/menu.js';
 import { CHAPTER_KEYFRAMES } from './camera/keyframes.js';
 import { createDelmarWorld } from './scene/world.js';
+import { createTextureSet } from './scene/textures.js';
+import { createMaterials } from './scene/materials.js';
 import { ScrollTour } from './camera/scrollTour.js';
 import { EMBEDDED_PHOTOS, EMBEDDED_LOGO_URI } from './data/embeddedPhotos.js';
 import { featuredDishesHtml, menuTabsHtml, menuGroupsHtml, galleryGridHtml } from './ui/menuHtml.js';
@@ -129,7 +131,7 @@ function testRelativeAssets() {
     probe.onload = () => finish(probe.naturalWidth > 0);
     probe.onerror = () => finish(false);
     probe.src = './assets/images/grande-veranda-paillote.jpg';
-    setTimeout(() => finish(false), 2200);
+    setTimeout(() => finish(false), 1500);
   });
 }
 
@@ -323,6 +325,21 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     closeMobileNav();
     activeTour.goToChapter(Number(gotoChap.dataset.gotoChapter) || 0);
+    return;
+  }
+  if (gotoChap && !activeTour) {
+    // Mode photos animées (sans WebGL) : les étapes du rail mènent quand même à la carte du chapitre voulu
+    e.preventDefault();
+    closeMobileNav();
+    const idx = Number(gotoChap.dataset.gotoChapter) || 0;
+    const sec = document.querySelector(`.tour-chapter[data-chapter="${idx}"]`) || $$('.tour-chapter')[idx];
+    if (sec) {
+      const root = document.documentElement;
+      const prev = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      window.scrollTo(0, sec.getBoundingClientRect().top + window.scrollY);
+      root.style.scrollBehavior = prev;
+    }
     return;
   }
 
@@ -1002,7 +1019,7 @@ function sampleExposure(mood) {
   return 1.2;
 }
 
-async function init3DTour(photoTextures) {
+async function init3DTour(photoTextures, prebuiltTextures = null, prebuiltMaterials = null) {
   const canvas = $('#scene-canvas');
   if (!canvas || typeof WebGLRenderingContext === 'undefined') {
     throw new Error('WebGL non disponible');
@@ -1021,11 +1038,11 @@ async function init3DTour(photoTextures) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+  let currentPixelRatio = Math.min(window.devicePixelRatio || 1, (window.innerWidth || 1280) < 900 ? 1.25 : 1.5);
   const applySize = () => {
     const w = window.innerWidth || 1280;
     const h = window.innerHeight || 720;
-    const isSmall = w < 900;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmall ? 1.35 : 1.6));
+    renderer.setPixelRatio(currentPixelRatio);
     renderer.setSize(w, h, false);
     if (sceneCamera) {
       sceneCamera.aspect = w / h;
@@ -1046,7 +1063,7 @@ async function init3DTour(photoTextures) {
   camera.position.set(...k0.position);
   camera.lookAt(new THREE.Vector3(...k0.target));
 
-  const world = createDelmarWorld({ scene, photoTextures });
+  const world = createDelmarWorld({ scene, photoTextures, prebuiltTextures, prebuiltMaterials, renderer });
   activeWorld = world;
 
   const sections = $$('.tour-chapter');
@@ -1172,25 +1189,40 @@ async function init3DTour(photoTextures) {
     showToast('Angle de vue réinitialisé');
   });
 
-  // Cacher le chargeur discret
-  const loader = $('#scene-loader');
-  if (loader) {
-    loader.classList.add('is-done');
-    setTimeout(() => { if (loader) loader.style.display = 'none'; }, 650);
-  }
-
-  // Simulation immédiate d'une frame pour pré-chauffer les shaders et compiles
+  // Préchauffage rapide (compile les shaders, 1 render minuscule à bas coût) SANS attendre de rAF :
+  // la première frame pleine taille sera rendue par tick une fois window.__delmar exposé.
+  // Première peinture de l'UI posée avant la compilation des shaders (yield macro-tâche, jamais rAF)
+  await new Promise((r) => setTimeout(r, 0));
   const focusPoint = new THREE.Vector3(...k0.target);
+  tour.pCurrent = tour.pTarget = 0;
   tour.update(0.016, 0);
   positionHotspots(document.body.classList.contains('in-tour'), tour, camera);
   world.update(0.016, 0, tour.moodCurrent, camera.position, tour._focusPoint || focusPoint);
-  renderer.render(scene, camera);
+
+  try {
+    renderer.compile(scene, camera);
+  } catch (_) { /* compile non bloquant */ }
+
+  let revealed = false;
+  const revealScene = () => {
+    if (revealed) return;
+    revealed = true;
+    document.body.classList.remove('is-booting-3d');
+    const fbEl = $('#scene-fallback');
+    if (fbEl && !document.body.classList.contains('no-webgl')) {
+      setTimeout(() => { if (!document.body.classList.contains('no-webgl')) fbEl.style.display = 'none'; }, 900);
+    }
+    const loader = $('#scene-loader');
+    if (loader) {
+      loader.classList.add('is-done');
+      setTimeout(() => { loader.style.display = 'none'; }, 600);
+    }
+  };
 
   let prevNow = performance.now();
   let measureTimer = 0;
-  // Adaptation dynamique de résolution si l'appareil (GPU logiciel ou mobile modeste) rend lentement
   const basePixelRatio = Math.min(window.devicePixelRatio || 1, window.innerWidth < 900 ? 1.25 : 1.5);
-  let currentPixelRatio = basePixelRatio;
+  currentPixelRatio = basePixelRatio;
   let slowFramesCount = 0;
   renderer.setPixelRatio(currentPixelRatio);
 
@@ -1215,19 +1247,16 @@ async function init3DTour(photoTextures) {
       inTourVisible = inTour;
       document.body.classList.toggle('in-tour', inTour);
       if (!inTour) closeHotspotPopover();
-      // Mettre à jour l'état aria actif du chapitre si on quitte la zone de visite
       if (!inTour) hotspotButtons.forEach((hb) => { hb.el.style.display = 'none'; });
     }
 
-    // Ne mettre à jour et rendre la 3D que lorsque l'espace 3D est à l'écran
     const stageOnScreen = scrollY < cachedVitrineTop + window.innerHeight * 0.2;
-    if (!stageOnScreen) return;
+    if (!stageOnScreen) { revealScene(); return; }
 
     if (inTour) {
       tour.enabled = true;
       tour.update(tourDt, elapsed);
       if (progressFill) progressFill.style.width = `${(tour.progress * 100).toFixed(2)}%`;
-      // Réduire progressivement la densité de pixels si les images dépassent 110 ms
       if (rawDtMs > 140 && inTour) {
         slowFramesCount += 1;
         const floorRatio = rawDtMs > 350 ? 0.55 : 0.7;
@@ -1247,6 +1276,7 @@ async function init3DTour(photoTextures) {
     renderer.toneMappingExposure = sampleExposure(mood);
     world.update(dt, elapsed, mood, camera.position, (tour && tour._focusPoint) ? tour._focusPoint : focusPoint);
     renderer.render(scene, camera);
+    revealScene();
 
     if (inTour && lastChapterForUI >= 0) positionHotspots(inTour, tour, camera);
   }
@@ -1352,20 +1382,49 @@ async function init3DTour(photoTextures) {
   }
 
   window.__delmar = { scene, camera, renderer, world, tour, openLightbox: openLightboxFromList, THREE };
+  setTimeout(revealScene, 6500);
   requestAnimationFrame(tick);
 }
 
 /* ------------------------------------------------------------------ */
 /* Démarrage global : tester les chemins relatifs puis lancer la 3D     */
 /* ------------------------------------------------------------------ */
+const yieldTask = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+function prepareBootFallbackSlides() {
+  const fbHost = $('#scene-fallback');
+  if (!fbHost) return;
+  const paths = [
+    'assets/images/grande-veranda-paillote.jpg',
+    'assets/images/paillotes-palmier-ambiance.jpg',
+    'assets/images/salon-banquettes-rouges.jpg',
+  ];
+  const imgs = $$('img.fb-real-img', fbHost);
+  imgs.forEach((im, i) => {
+    if (paths[i] && EMBEDDED_PHOTOS[paths[i]]) im.src = EMBEDDED_PHOTOS[paths[i]];
+  });
+}
+
 (async () => {
-  // Tester vite la disponibilité des fichiers relatifs (limité à 2,2 s, sans bloquer le reste)
-  await testRelativeAssets();
-  const photoTextures = await loadPhotoTexturesFor3D();
+  // Fond photos data URI prêt dès la 1re peinture (UI visible très vite et hors-ligne garanti)
+  prepareBootFallbackSlides();
+  await yieldTask(35);
+
+  // Tests réseau légers et textures des 12 vraies photos chargés en parallèle du monde procédural
+  const assetsPromise = testRelativeAssets();
+  const photoPromise = loadPhotoTexturesFor3D();
+
   try {
-    await init3DTour(photoTextures);
+    await yieldTask(0);
+  const prebuiltTextures = createTextureSet();
+    await yieldTask(0);
+  const prebuiltMaterials = createMaterials(prebuiltTextures);
+    await yieldTask(0);
+    const [, photoTextures] = await Promise.all([assetsPromise, photoPromise]);
+    await init3DTour(photoTextures, prebuiltTextures, prebuiltMaterials);
   } catch (err) {
     console.warn('Mode visite photo activé (WebGL indisponible) :', err && err.message ? err.message : err);
+    document.body.classList.remove('is-booting-3d');
     document.body.classList.add('no-webgl');
     document.body.classList.toggle('in-tour', window.scrollY < 200);
     const loader = $('#scene-loader');
@@ -1375,6 +1434,7 @@ async function init3DTour(photoTextures) {
     // En fond, un crossfade fluide de vraies photos du restaurant (chargées en data URI, donc hors-ligne)
     const fbHost = $('#scene-fallback');
     if (fbHost) {
+      fbHost.style.display = '';
       fbHost.innerHTML = '';
       ['assets/images/grande-veranda-paillote.jpg', 'assets/images/paillotes-palmier-ambiance.jpg', 'assets/images/salon-banquettes-rouges.jpg'].forEach((p) => {
         const im = document.createElement('img');
@@ -1384,7 +1444,6 @@ async function init3DTour(photoTextures) {
         fbHost.appendChild(im);
       });
     }
-    // Même sans WebGL, le suivi visuel des chapitres fait défiler les cartes normalement
     window.addEventListener('scroll', () => {
       const vitrine = $('#vitrine-content');
       const inTour = vitrine ? window.scrollY < (vitrine.getBoundingClientRect().top + window.scrollY) - window.innerHeight * 0.25 : false;
