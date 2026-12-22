@@ -1,0 +1,15 @@
+{
+  "name": "VESAL — Minuit au Salon",
+  "short_name": "VESAL",
+  "description": "Le salon de Noël de Teddy : sapin, chat, feu de cheminée et compte à rebours du Nouvel An 2027.",
+  "lang": "fr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "theme_color": "#070b1c",
+  "background_color": "#070b1c",
+  "orientation": "any",
+  "icons": [
+    { "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

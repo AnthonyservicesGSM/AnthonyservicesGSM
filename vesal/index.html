@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
+  <title>VESAL — Minuit au Salon · Le Salon de Noël de Teddy</title>
+  <meta name="description" content="VESAL · Minuit au Salon : un salon de Noël en 3D, un sapin qui se décore chaque jour, un vœu à accrocher et le compte à rebours du Nouvel An 2027." />
+  <meta name="theme-color" content="#070b1c" />
+  <meta name="color-scheme" content="dark" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="VESAL — Minuit au Salon" />
+  <meta property="og:description" content="Entre dans le salon de Noël en 3D, accroche ton vœu au sapin et attends minuit au coin du feu." />
+  <meta property="og:locale" content="fr_FR" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./logo.svg" />
+  <link rel="manifest" href="./site.webmanifest" />
+  <meta name="apple-mobile-web-app-title" content="VESAL" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Salon de Noël en 3D — Minuit au Salon par VESAL"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="flash" aria-hidden="true"></div>
+
+  <!-- HUD (visible après l'entrée) -->
+  <div id="hud" hidden>
+    <header id="topbar">
+      <div class="brand" aria-label="VESAL">
+        <svg viewBox="0 0 48 48" class="brand-mark" aria-hidden="true">
+          <path d="M24 4 L30 16 L42 18 L33 26 L36 39 L24 32 L12 39 L15 26 L6 18 L18 16 Z" fill="#FFC94A"/>
+          <path d="M10 42 H38" stroke="#FFF1DC" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-txt"><strong>VESAL</strong><small>Minuit au Salon</small></span>
+      </div>
+      <button id="mini" type="button" aria-label="Masquer le compte à rebours">J-…</button>
+      <div class="coin">
+        <a id="insta" href="https://www.instagram.com/_teddy_flex" target="_blank" rel="noopener noreferrer" aria-label="Contacter Teddy sur Instagram">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg>
+        </a>
+        <button id="b-reglages" type="button" aria-label="Réglages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01A1.7 1.7 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9c.24.6.86 1 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>
+        </button>
+      </div>
+    </header>
+    <button id="mini-show" type="button" hidden aria-label="Réafficher le compte à rebours">⏳ J-…</button>
+
+    <div id="testbar" hidden>
+      <span>Mode test</span>
+      <button type="button" id="test-moins15">−15 s</button>
+      <button type="button" id="test-minuit">Minuit ✨</button>
+      <button type="button" id="test-reel">Heure réelle</button>
+    </div>
+
+    <div id="joystick" aria-hidden="true"><i></i></div>
+
+    <div id="losange" aria-label="Boutons d'action">
+      <button type="button" data-b="triangle" aria-label="Triangle : mes vœux"><span class="g-tri"></span></button>
+      <button type="button" data-b="carre" aria-label="Carré : utiliser ou ouvrir"><span class="g-carr"></span></button>
+      <button type="button" data-b="rond" aria-label="Rond : annuler, maintenir pour courir"><span class="g-rond"></span></button>
+      <button type="button" data-b="croix" aria-label="Croix : valider ou fermer"><span class="g-croix"></span></button>
+    </div>
+
+    <section id="panneau" aria-live="polite" hidden></section>
+    <div id="indice" hidden></div>
+  </div>
+
+  <div id="annonce" hidden><p>Bonne année</p><strong>2027</strong><span>Le sapin s’illumine — merci d’avoir attendu minuit.</span><button type="button" id="annonce-fermer">✕ Fermer</button></div>
+  <div id="confetti" aria-hidden="true"></div>
+  <div id="toast" role="status"></div>
+
+  <!-- Entrée du site -->
+  <main id="entree">
+    <form id="f-entree" autocomplete="off">
+      <div class="marque" aria-hidden="true">
+        <svg viewBox="0 0 48 48" class="marque-star"><path d="M24 4 L30 16 L42 18 L33 26 L36 39 L24 32 L12 39 L15 26 L6 18 L18 16 Z" fill="#FFC94A"/></svg>
+      </div>
+      <p class="sur-titre">VESAL · LE SALON DE NOËL DE TEDDY</p>
+      <h1>Minuit<br />au Salon</h1>
+      <p class="reste" id="entree-reste">Le compte à rebours du Nouvel An est en cours…</p>
+      <label for="prenom">Ton prénom</label>
+      <input id="prenom" name="prenom" type="text" maxlength="16" required autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Ex. Teddy" />
+      <button type="submit" class="plein" id="b-entrer" disabled>Entrer dans le salon</button>
+      <div class="barre" role="progressbar" aria-label="Chargement du salon" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barre"><i></i></div>
+      <p class="etat" id="etat">Le salon se prépare…</p>
+      <p class="chips"><span>3D temps réel</span><span>Mobile &amp; ordinateur</span><span>Objectif 1<sup>er</sup> janvier 2027</span></p>
+      <p class="entree-pied">Joystick à gauche · boutons à droite sur téléphone — ZQSD et souris sur ordinateur.</p>
+    </form>
+  </main>
+
+  <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#070b1c;color:#f4e9d4;font:16px system-ui;z-index:99;padding:24px;text-align:center">Active JavaScript pour entrer dans le salon VESAL.</p></noscript>
+</body>
+</html>
