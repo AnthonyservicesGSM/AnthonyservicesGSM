@@ -1,10 +1,9 @@
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CompteARebours } from '../compte/compte';
 import { emblemeCanvas } from '../interface/logo';
+import type { Chargeurs } from '../noyau/chargeurs';
 import type { Horloge } from '../noyau/horloge';
 import type { Physique } from '../joueur/physique';
 import { Sapin } from '../sapin/sapin';
@@ -32,21 +31,18 @@ export class Monde {
   compte!: CompteARebours;
   voeux!: Voeux;
   mats!: Materiaux;
-  personnage!: GLTF;
   private flocons!: THREE.Points;
   private verre!: THREE.ShaderMaterial;
   private soleil = new THREE.DirectionalLight('#ffd3a0', 1);
   private lustre = new THREE.PointLight('#ffc185', 1, 13, 1.6);
   private wagons: number[] = [];
 
-  static async charger(renderer: THREE.WebGLRenderer, horloge: Horloge, progres: (k: number) => void): Promise<Monde> {
+  static async charger(renderer: THREE.WebGLRenderer, { ktx2, gltf }: Chargeurs, avatar: Promise<unknown>, horloge: Horloge, progres: (k: number) => void): Promise<Monde> {
     const m = new Monde();
-    const ktx2 = new KTX2Loader().setTranscoderPath(import.meta.env.BASE_URL + 'basis/').detectSupport(renderer);
-    const gltf = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
     const images = new THREE.TextureLoader();
     m.mats = new Materiaux(ktx2, BASE, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     // progression : pondérée par le poids réel de chaque fichier
-    const parts: Record<string, [number, number]> = { decor: [5.4, 0], tex: [2.1, 0], hdr: [0.55, 0], perso: [0.25, 0], reste: [0.6, 0] };
+    const parts: Record<string, [number, number]> = { decor: [5.4, 0], tex: [2.1, 0], hdr: [0.55, 0], avatar: [1.4, 0], reste: [0.6, 0] };
     const total = Object.values(parts).reduce((s, p) => s + p[0], 0);
     const avancer = (n: string, k: number) => {
       parts[n][1] = Math.max(parts[n][1], Math.min(1, k));
@@ -60,9 +56,8 @@ export class Monde {
       return t;
     };
     await Promise.all([document.fonts.load('40px Chiffres', '0123456789'), document.fonts.load('40px Marcellus', 'Minuit'), document.fonts.load('30px "Figtree Variable"', 'Minuit é')]).catch(() => []);
-    const [gDecor, gPerso, hdr, rameaux, foret, normaleNeige, logo] = await Promise.all([
+    const [gDecor, hdr, rameaux, foret, normaleNeige, logo] = await Promise.all([
       gltf.loadAsync(BASE + 'decor.glb', suivi('decor', 5.41)),
-      gltf.loadAsync(BASE + 'personnage.glb', suivi('perso', 0.223)),
       new HDRLoader().loadAsync(BASE + 'salon.hdr', suivi('hdr', 0.516)),
       image('rameaux.webp'),
       image('foret.webp'),
@@ -70,8 +65,8 @@ export class Monde {
       emblemeCanvas('#33230c'),
       m.mats.textures_('1k', (k) => avancer('tex', k)),
       chargerAtlas(BASE).then(() => avancer('reste', 1)),
+      avatar.then(() => avancer('avatar', 1)),
     ]);
-    m.personnage = gPerso;
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     m.construire(renderer, horloge, gDecor, hdr, rameaux, foret, normaleNeige, logo);
     return m;

@@ -43,8 +43,20 @@ export const TEXTURES = {
   carrelage: { source: 'interior_tiles', depot: 'polyhaven-textures-ceramic', canaux: 'dn', petit: 512, grand: 1024 },
 };
 export const HDRI = { nom: 'anniversary_lounge', depot: 'polyhaven-hdris-interiors' };
-export const PERSONNAGE = {
-  depot: 'beep2bleep/FreeAssetsByKenneyNLandQuaternius',
-  chemin: 'FreeModels by Quaternius[Patreon]/Characters and Animals/Animated Men Characters - Feb 2019/FBX/Smooth_Male_LongSleeve.fbx',
+/** Avatars : corps et vêtements MakeHuman, ajustés par humanforge ; gestes de Quaternius. */
+export const AVATARS = {
+  corps: { depot: 'abdulrehman043/humanforge', version: 'b629cbc9106f0565c909c4fa15cd91e5c98b38cf' },
+  gestes: {
+    depot: 'tilakpatell/tilakverse-assets',
+    UAL1: 'quaternius/universal-animation-library/Unreal-Godot/UAL1.glb',
+    UAL2: 'quaternius/universal-animation-library-2/Unreal-Godot/UAL2.glb',
+  },
+  /** auteurs des pièces utilisées, en dehors des ressources système de MakeHuman */
+  auteurs: [
+    ['Cheveux longs et cheveux courts (homme)', 'culturalibre', 'http://www.makehumancommunity.org/node/2893', 'http://www.makehumancommunity.org/node/2892'],
+    ['Chignon', 'RehmanPolanski', 'http://www.makehumancommunity.org/node/2477'],
+    ['Tailleur', 'MargaretToigo', 'http://www.makehumancommunity.org/node/1739'],
+    ['Costume', 'MargaretToigo', 'http://www.makehumancommunity.org/node/1733'],
+  ],
 };
 export const PROPRIETAIRE = 'zuujis-cc0'; // miroir GitHub des ressources CC0 de Poly Haven

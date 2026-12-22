@@ -1,6 +1,10 @@
+import { validerLook, type Look } from '../joueur/garde-robe';
 import { CIBLE_DEFAUT } from './horloge';
 /** Mémoire du navigateur : localStorage pour les réglages, IndexedDB pour les vœux. */
-export const VERSION = 1;
+/** 1 : salon ; 2 : avatar ajouté (une sauvegarde 1 est reprise telle quelle, l'avatar reste à choisir). */
+export const VERSION = 2;
+/** structure de la base IndexedDB, indépendante de la version des données */
+const VERSION_BASE = 1;
 const CLE = 'minuit-au-salon.reglages';
 const BASE = 'minuit-au-salon';
 
@@ -14,8 +18,10 @@ export interface Reglages {
   sensibilite: number;
   cible: number;
   miniCompte: boolean;
+  /** avatar choisi, ou null tant que le joueur n'a pas choisi */
+  look: Look | null;
 }
-export const REGLAGES_DEFAUT: Reglages = { version: VERSION, prenom: '', qualite: 'auto', volume: 0.7, muet: false, sensibilite: 1, cible: CIBLE_DEFAUT, miniCompte: true };
+export const REGLAGES_DEFAUT: Reglages = { version: VERSION, prenom: '', qualite: 'auto', volume: 0.7, muet: false, sensibilite: 1, cible: CIBLE_DEFAUT, miniCompte: true, look: null };
 
 export interface Voeu {
   id: string;
@@ -46,6 +52,7 @@ export function validerReglages(brut: unknown): Reglages {
     sensibilite: nombre(r.sensibilite, 0.3, 2.5, d.sensibilite),
     cible: nombre(r.cible, Date.UTC(2020, 0, 1), Date.UTC(2100, 0, 1), d.cible),
     miniCompte: r.miniCompte !== false,
+    look: validerLook(r.look),
   };
 }
 export function validerVoeux(brut: unknown): Voeu[] {
@@ -95,7 +102,7 @@ export let persistant = true;
 function ouvrir(): Promise<IDBDatabase | null> {
   return (base ??= new Promise((res) => {
     try {
-      const q = indexedDB.open(BASE, VERSION);
+      const q = indexedDB.open(BASE, VERSION_BASE);
       q.onupgradeneeded = () => {
         if (!q.result.objectStoreNames.contains('voeux')) q.result.createObjectStore('voeux', { keyPath: 'id' });
       };

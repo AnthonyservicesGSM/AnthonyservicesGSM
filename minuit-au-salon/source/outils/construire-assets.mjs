@@ -12,7 +12,7 @@ import { MODELES, TEXTURES, HDRI } from './liste-assets.mjs';
 
 const RAW = process.env.RAW ?? '.cache/raw';
 const SORTIE = 'public/assets';
-const seul = process.argv[2]; // textures | modeles | hdri | perso | rameaux
+const seul = process.argv[2]; // textures | modeles | hdri | rameaux
 const faire = (n) => !seul || seul === n;
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
@@ -86,20 +86,6 @@ if (faire('modeles')) {
   await tout.transform(prune({ keepAttributes: false }), unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
   await io.write(`${SORTIE}/decor.glb`, tout);
   console.log('decor.glb', (fs.statSync(`${SORTIE}/decor.glb`).size / 1048576).toFixed(2), 'Mo');
-}
-
-if (faire('perso')) {
-  const bin = path.resolve('node_modules/fbx2gltf/bin/Linux/FBX2glTF');
-  execFileSync(bin, ['-b', '-i', `${RAW}/char/Smooth_Male_LongSleeve.fbx`, '-o', `${RAW}/char/perso`]);
-  const doc = await io.read(`${RAW}/char/perso.glb`);
-  const garder = { Man_Idle: 'repos', Man_Walk: 'marche', Man_Run: 'course', Man_Sitting: 'assis' };
-  for (const a of doc.getRoot().listAnimations()) {
-    const n = garder[a.getName().split('|').pop()];
-    if (n) a.setName(n); else a.dispose();
-  }
-  await doc.transform(dedup(), resample(), prune(), unpartition(), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
-  await io.write(`${SORTIE}/personnage.glb`, doc);
-  console.log('personnage.glb', (fs.statSync(`${SORTIE}/personnage.glb`).size / 1024) | 0, 'Ko');
 }
 
 if (faire('hdri')) {

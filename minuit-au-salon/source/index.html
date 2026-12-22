@@ -53,13 +53,22 @@
         <div class="marque"></div>
         <h1>Minuit au Salon</h1>
         <p class="reste"></p>
+        <div class="retour" hidden>
+          <p></p>
+          <button type="button" class="plein" data-e="continuer">Continuer</button>
+          <button type="button" class="discret" data-e="modifier">Changer de prénom ou d’avatar</button>
+        </div>
         <label for="prenom">Ton prénom</label>
         <input id="prenom" name="prenom" type="text" maxlength="16" required autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="go" />
-        <button type="submit" class="plein">Entrer</button>
+        <button type="submit" class="plein">Choisir mon avatar</button>
         <div class="barre" role="progressbar" aria-label="Chargement du salon" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
         <p class="etat">Le salon se prépare…</p>
       </form>
     </main>
+    <section id="cabine" aria-label="Choix de l’avatar" hidden>
+      <div class="vue" aria-hidden="true"></div>
+      <div class="choix"></div>
+    </section>
     <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#070b1c;color:#f4e9d4;font:18px sans-serif;z-index:99">Active JavaScript pour entrer dans le salon.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>

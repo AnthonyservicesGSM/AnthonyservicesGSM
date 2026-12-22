@@ -71,15 +71,56 @@ let p = await ouvrir(tel);
 await pret(p);
 if (!process.env.ADRESSE) verifier('Premier chargement < 15 Mo', octets < 15e6, `${(octets / 1e6).toFixed(1)} Mo`);
 await figer(p);
-await p.locator('#entree button[type=submit], #entree button').first().tap();
+await p.locator('#f-entree [type=submit]').tap();
 verifier('Prénom vide refusé', await p.evaluate(() => !document.querySelector('#entree').classList.contains('parti')));
 await p.locator('#entree input').fill('Un prénom beaucoup trop long');
 verifier('Prénom limité à 16 caractères', (await p.locator('#entree input').inputValue()).length <= 16);
 await p.locator('#entree input').fill('Teddy');
-await p.locator('#entree button').first().tap();
+await p.locator('#f-entree [type=submit]').tap();
+await p.waitForTimeout(600);
+verifier('L’avatar suit le prénom', await p.locator('#cabine').isVisible());
+const prendre = (nom, v) => p.locator(`.choix [name=g-${nom}]${v === undefined ? '' : `[value="${v}"]`}`).evaluate((i) => i.click());
+const porte = () => p.evaluate(() => { const l = []; window.__salon.avatar.objet.traverse((o) => o.isSkinnedMesh && l.push(o.name)); return l.sort().join(' '); });
+const attendre = (f) => p.waitForFunction((v) => { const l = []; window.__salon.avatar.objet.traverse((o) => o.isSkinnedMesh && l.push(o.name)); return l.sort().join(' ') === v; }, f, { timeout: 20000 }).then(() => true, () => false);
+const essais = [];
+for (const s of ['femme', 'homme']) {
+  await prendre('sexe', s);
+  for (const n of [1, 2, 3]) {
+    for (const c of ['cheveux', 'tenue', 'short', 'chaussures']) await prendre(c, n);
+    essais.push(await attendre(['corps', 'visage', `cheveux-${n}`, `chaussures-${n}`, `haut-${n}`, `short-${n}`].sort().join(' ')));
+    await prendre('short', 0);
+    essais.push(await attendre(['corps', 'visage', `cheveux-${n}`, `chaussures-${n}`, `haut-${n}`, `bas-${n}`].sort().join(' ')));
+  }
+  await prendre('combinaison');
+  essais.push(await attendre('cheveux-3 combinaison corps visage'));
+  await prendre('combinaison');
+}
+verifier('Femme et homme : coiffures, tenues, shorts, chaussures et combinaison se portent', essais.length === 14 && essais.every(Boolean), `${essais.filter(Boolean).length} sur ${essais.length}`);
+const gestes = await p.evaluate(() => {
+  const { cabine, avatar } = window.__salon, r = [];
+  const os = (n) => { let q; avatar.objet.traverse((o) => { if (o.isBone && o.name === n) q = o; }); return q.getWorldPosition(avatar.objet.position.clone()); };
+  for (const g of ['repos', 'marche', 'course', 's-asseoir', 'saisir', 'porter', 'poser', 'boire', 'caresser']) {
+    cabine.essayer('repos');
+    for (let i = 0; i < 30; i++) cabine.maj(1 / 30);
+    const a = ['RightHand', 'LeftFoot', 'Hips'].map(os);
+    cabine.essayer(g);
+    let d = 0;
+    for (let i = 0; i < 60; i++) { cabine.maj(1 / 30); const b = ['RightHand', 'LeftFoot', 'Hips'].map(os); d = Math.max(d, ...a.map((v, k) => Math.abs(v.y - b[k].y))); }
+    if (!(d > (g === 'repos' ? -1 : 0.04)) || !Number.isFinite(d)) r.push(g);
+  }
+  cabine.essayer('repos');
+  return r;
+});
+verifier('Les 9 gestes de l’avatar jouent', gestes.length === 0, gestes.join(', '));
+await prendre('sexe', 'homme');
+await prendre('tenue', 2);
+await prendre('short', 1);
+await prendre('peau', 'dore');
+await attendre(['corps', 'visage', 'cheveux-3', 'chaussures-3', 'haut-2', 'short-1'].sort().join(' '));
+await p.locator('.valider').tap();
 await p.waitForTimeout(300);
 await sim(p, 2);
-verifier('Entrée dans le salon', await p.evaluate(() => document.querySelector('#entree').classList.contains('parti')));
+verifier('Entrée dans le salon avec l’avatar choisi', (await porte()) === ['corps', 'visage', 'cheveux-3', 'chaussures-3', 'haut-2', 'short-1'].sort().join(' ') && !(await p.locator('#cabine').isVisible()) && await p.evaluate(() => document.querySelector('#entree').classList.contains('parti')));
 const d = await p.evaluate(() => { const j = window.__salon.joueur; return [j.pos.x, j.pos.z]; });
 verifier('Départ en (0 ; 3,8)', Math.hypot(d[0], d[1] - 3.8) < 0.05);
 
@@ -159,11 +200,25 @@ await presser(p, 'rond');
 await sim(p, 1);
 verifier('Se relever', await p.evaluate(() => !window.__salon.joueur.assis));
 
+// une transition de caméra tourne progressivement, sans saut
+const saut = await p.evaluate(() => {
+  const s = window.__salon, c = s.camera.camera;
+  s.camera.transition();
+  s.camera.lacet += 1.2;
+  let max = 0, q = c.quaternion.clone();
+  for (let i = 0; i < 60; i++) { s.simuler(1 / 30); max = Math.max(max, q.angleTo(c.quaternion)); q = c.quaternion.clone(); }
+  return max;
+});
+verifier('Transition de caméra sans saut', saut < 0.25, `${saut.toFixed(2)} rad par image au plus`);
+
 // train
 await aller(p, -1.2, -0.9, -1.85, -1.35);
 await sim(p, 0.4);
 const av = await p.evaluate(() => window.__salon.monde.train.marche);
 await presser(p, 'carre');
+const ecart = await p.evaluate(() => { const s = window.__salon, t = s.monde.train.marche; for (let i = 0; i < 90 && s.monde.train.marche === t; i++) s.simuler(1 / 30); let m; window.__salon.avatar.objet.traverse((o) => { if (o.isBone && o.name === 'RightHand') m = o; }); const v = m.getWorldPosition(window.__salon.joueur.pos.clone()); return Math.hypot(v.x + 1.88, v.y - 0.97, v.z + 1.35); });
+verifier('La main touche le levier du train', ecart < 0.22, `poignet à ${Math.round(ecart * 100)} cm`);
+await sim(p, 0.5);
 verifier('Le bouton du train marche/arrêt', (await ouvert(p)) === 'train' && (await p.evaluate(() => window.__salon.monde.train.marche)) === !av);
 await sim(p, 3);
 const v1 = await p.evaluate(() => window.__salon.monde.train.vitesse);
@@ -193,6 +248,7 @@ await aller(p, -2.0, -2.0, -3.5, -2.5);
 await sim(p, 0.5);
 verifier('Une place libre du sapin est proposée', /^place-/.test(await ouvert(p)), await ouvert(p));
 await presser(p, 'carre');
+await sim(p, 1);
 await p.waitForTimeout(300);
 const place = await p.evaluate(() => window.__salon.voeux.liste[0].emplacement);
 verifier('Le vœu est accroché', place !== null, `place ${place + 1}`);
@@ -208,9 +264,26 @@ await figer(p);
 let l = await p.evaluate(() => window.__salon.voeux.liste);
 verifier('Vœu modifié et place gardés après rechargement', l.length === 1 && l[0].texte === 'Vœu modifié' && l[0].emplacement === place, JSON.stringify(l.map((v) => [v.texte, v.emplacement])));
 verifier('Prénom gardé après rechargement', (await p.locator('#entree input').inputValue()) === 'Teddy');
-await p.locator('#entree button').first().tap();
+await p.getByRole('button', { name: 'Continuer' }).tap();
 await p.waitForTimeout(300);
 await sim(p, 1);
+verifier('« Continuer » reprend le même avatar', (await porte()) === ['corps', 'visage', 'cheveux-3', 'chaussures-3', 'haut-2', 'short-1'].sort().join(' ') && (await p.evaluate(() => window.__salon.reglages.look.peau)) === 'dore');
+// garde-robe : annuler puis garder
+await p.locator('[aria-label="Réglages"]').tap();
+await p.locator('[data-m=garde-robe]').tap();
+await prendre('tenue', 3);
+await p.waitForTimeout(1500);
+await p.locator('.annuler').tap();
+await p.waitForTimeout(500);
+const annule = /haut-2/.test(await porte());
+await p.locator('[aria-label="Réglages"]').tap();
+await p.locator('[data-m=garde-robe]').tap();
+await prendre('tenue', 3);
+await p.waitForTimeout(1500);
+await p.locator('.valider').tap();
+await p.waitForTimeout(500);
+await sim(p, 0.5);
+verifier('Réglages > Garde-robe : annuler, puis garder un nouveau look', annule && /haut-3/.test(await porte()) && (await p.evaluate(() => JSON.parse(localStorage['minuit-au-salon.reglages']).look.tenue === 3 && !window.__salon.controles.bloque)));
 
 // sauvegarde : exporter, effacer, importer
 const reglages = async () => { await p.locator('[aria-label="Réglages"]').tap(); await p.waitForTimeout(300); };
@@ -226,12 +299,15 @@ await pret(p);
 await figer(p);
 verifier('Tout effacer (après confirmation)', await p.evaluate(() => window.__salon.voeux.liste.length === 0 && !document.querySelector('#entree input').value));
 await p.locator('#entree input').fill('Teddy');
-await p.locator('#entree button').first().tap();
+await p.locator('#f-entree [type=submit]').tap();
+await p.waitForTimeout(500);
+await p.locator('.valider').tap();
 await p.waitForTimeout(300);
 await reglages();
 await p.locator('dialog input[type=file]').setInputFiles(fichier);
 await p.waitForTimeout(600);
 verifier('Importer restaure le vœu', await p.evaluate(() => window.__salon.voeux.liste[0]?.texte === 'Vœu modifié'));
+verifier('Importer restaure aussi l’avatar', await attendre(['corps', 'visage', 'cheveux-3', 'chaussures-3', 'haut-3', 'short-1'].sort().join(' ')));
 if (await p.locator('dialog .fermer').count()) await p.locator('dialog .fermer').tap();
 await presser(p, 'triangle');
 await p.locator('[data-a=supprimer]').tap();
@@ -328,6 +404,8 @@ await pret(p);
 await figer(p);
 await p.locator('#entree input').fill('Teddy');
 await p.keyboard.press('Enter');
+await p.waitForTimeout(500);
+await p.locator('.valider').click();
 await p.waitForTimeout(300);
 await p.keyboard.down('KeyW');
 await sim(p, 1.5);

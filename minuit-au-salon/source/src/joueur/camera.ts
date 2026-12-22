@@ -93,7 +93,7 @@ export class CameraSuivi {
       f.t = Math.min(1, f.t + dt / f.duree);
       const k = doux(f.t);
       c.position.lerpVectors(f.pos, c.position, k);
-      c.quaternion.slerpQuaternions(f.q, c.quaternion, k);
+      c.quaternion.slerp(f.q, 1 - k);
       if (f.t >= 1) this.fondu = null;
     }
     this.proximite = this.fixe ? 0 : borner((1.0 - c.position.distanceTo(this.pivot)) / 0.35, 0, 1);

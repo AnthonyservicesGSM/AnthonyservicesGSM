@@ -45,9 +45,19 @@ Lumière d’environnement (HDRI) : Poly Haven, licence CC0
 
 Copies utilisées : dépôts GitHub https://github.com/zuujis-cc0 (polyhaven-models-furniture, polyhaven-models-decor-and-art, polyhaven-models-lighting, polyhaven-models-nature-5, polyhaven-models-containers-and-storage, polyhaven-models-electronics-and-appliances, polyhaven-models-food-and-kitchen, polyhaven-models-office-and-stationery, polyhaven-textures-wood-3, polyhaven-textures-brick-and-block, polyhaven-textures-wood-2, polyhaven-textures-concrete, polyhaven-textures-textiles-and-leather-2, polyhaven-textures-textiles-and-leather, polyhaven-textures-ground-and-terrain-5, polyhaven-textures-ceramic, polyhaven-hdris-interiors, polyhaven-models-nature)
 
-Personnage : Quaternius, « Animated Men », licence CC0
-  https://quaternius.com/
-  copie utilisée : https://github.com/beep2bleep/FreeAssetsByKenneyNLandQuaternius
+Avatars : corps, peaux, coiffures, vêtements et chaussures de MakeHuman (MPFB2 et ressources système), licence CC0
+  https://static.makehumancommunity.org/
+  Cheveux longs et cheveux courts (homme) : culturalibre, licence CC0, http://www.makehumancommunity.org/node/2893 et http://www.makehumancommunity.org/node/2892
+  Chignon : RehmanPolanski, licence CC0, http://www.makehumancommunity.org/node/2477
+  Tailleur : MargaretToigo, licence CC0, http://www.makehumancommunity.org/node/1739
+  Costume : MargaretToigo, licence CC0, http://www.makehumancommunity.org/node/1733
+  copie utilisée : https://github.com/abdulrehman043/humanforge (programme d’ajustement : licence MIT)
+  Motif du pull de Noël, shorts coupés et combinaison de froid : créés pour ce projet.
+
+Gestes des avatars : Quaternius, « Universal Animation Library » 1 et 2, licence CC0
+  https://quaternius.com/packs/universalanimationlibrary.html
+  https://quaternius.com/packs/universalanimationlibrary2.html
+  copie utilisée : https://github.com/tilakpatell/tilakverse-assets
 
 Polices : SIL Open Font License 1.1
   Marcellus (Astigmatic) : https://fonts.google.com/specimen/Marcellus

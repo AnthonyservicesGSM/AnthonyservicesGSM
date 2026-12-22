@@ -10,12 +10,15 @@ import type { Interactions } from './interactions';
 
 /** hauteur gagnée sur le coussin ; l'avatar garde les pieds au sol */
 const ASSISE = 0.13;
+const LEVIER = new THREE.Vector3(-1.88, 0.97, -1.35), FOYER = new THREE.Vector3(-5.3, 0.75, 1);
 export const INSTAGRAM = 'https://www.instagram.com/_teddy_flex';
 export interface Contexte {
   monde: Monde;
   joueur: Joueur;
   horloge: Horloge;
   sons: Sons;
+  /** l'avatar tend la main ; l'effet a lieu au contact (tout de suite s'il porte une carte) */
+  toucher(cible: THREE.Vector3, effet: () => void): void;
   sAsseoir(place: THREE.Vector3, cap: number): void;
   ecrireVoeu(): void;
   modifierVoeu(i: number): void;
@@ -37,21 +40,21 @@ export function declarerObjets(s: Interactions, c: Contexte): void {
     id: 'train', nom: 'Petit train', emprise: volume('commande-train'), position: P(-1.85, 0.9, -1.35), priorite: -0.2,
     panneau: () => ({
       titre: 'Petit train', texte: m.train.marche ? 'Il fait le tour du sapin.' : 'Il attend le signal du départ.',
-      actions: [{ bouton: 'carre', libelle: m.train.marche ? 'Arrêter' : 'Démarrer', faire: () => {
+      actions: [{ bouton: 'carre', libelle: m.train.marche ? 'Arrêter' : 'Démarrer', faire: () => c.toucher(LEVIER, () => {
         m.train.basculer();
         c.sons.clic();
         s.rafraichir();
-      } }],
+      }) }],
     }),
   });
   s.ajouter({
     id: 'cheminee', nom: 'Cheminée', emprise: volume('pare-feu'), position: P(-5.3, 1, 1), actif: () => !mains(),
     panneau: () => {
       const r = c.horloge.reste();
-      return { titre: 'Au coin du feu', texte: r.termine ? 'La nouvelle année est là.' : `Minuit dans ${texteReste(r)}.`, actions: [{ bouton: 'carre', libelle: 'Attiser le feu', faire: () => {
+      return { titre: 'Au coin du feu', texte: r.termine ? 'La nouvelle année est là.' : `Minuit dans ${texteReste(r)}.`, actions: [{ bouton: 'carre', libelle: 'Attiser le feu', faire: () => c.toucher(FOYER, () => {
         m.cheminee.attiser();
         c.sons.attiser();
-      } }] };
+      }) }] };
     },
   });
   const canape = new THREE.Vector3(-1.8, 0.6, 1.2);

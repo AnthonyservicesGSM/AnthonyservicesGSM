@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
-import { MODELES, MODELE_SAPIN, TEXTURES, HDRI, PERSONNAGE, PROPRIETAIRE } from './liste-assets.mjs';
+import { MODELES, MODELE_SAPIN, TEXTURES, HDRI, AVATARS, PROPRIETAIRE } from './liste-assets.mjs';
 const ex = promisify(execFile);
 const RAW = process.env.RAW ?? '.cache/raw';
 const url = (p) => encodeURI(p).replace(/\[/g, '%5B').replace(/\]/g, '%5D');
@@ -21,7 +21,7 @@ for (const t of Object.values(TEXTURES)) {
   for (const c of t.canaux) ajouter(`${PROPRIETAIRE}/${t.depot}`, `${t.source}/2k/${t.source}_${noms[c]}_2k.jpg`, `tex/${t.source}_${noms[c]}_2k.jpg`);
 }
 ajouter(`${PROPRIETAIRE}/${HDRI.depot}`, `${HDRI.nom}/${HDRI.nom}_1k.hdr`, `hdri/${HDRI.nom}.hdr`);
-ajouter(PERSONNAGE.depot, PERSONNAGE.chemin, 'char/Smooth_Male_LongSleeve.fbx');
+for (const n of ['UAL1', 'UAL2']) ajouter(AVATARS.gestes.depot, AVATARS.gestes[n], `${n}.glb`);
 const total = taches.length;
 await Promise.all(Array.from({ length: 8 }, async () => {
   for (let t; (t = taches.pop()); ) {
@@ -30,4 +30,11 @@ await Promise.all(Array.from({ length: 8 }, async () => {
     fs.writeFileSync(t.sortie, await api(`repos/${t.depot}/contents/${url(t.chemin)}`, true));
   }
 }));
+// dépôt des avatars : une seule archive (environ 45 Mo une fois dépliée)
+const humain = path.join(RAW, 'humanforge');
+if (!fs.existsSync(path.join(humain, 'assets'))) {
+  fs.mkdirSync(humain, { recursive: true });
+  fs.writeFileSync(humain + '.tgz', await api(`repos/${AVATARS.corps.depot}/tarball/${AVATARS.corps.version}`, true));
+  await ex('tar', ['xzf', humain + '.tgz', '-C', humain, '--strip-components=1']);
+}
 console.log(`${total} fichiers prêts dans ${RAW}`);

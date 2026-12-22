@@ -2,13 +2,18 @@ import * as THREE from 'three';
 import { Final } from './final';
 import { Interactions } from './interactions/interactions';
 import { declarerObjets } from './interactions/objets';
+import { GardeRobe } from './interface/garde-robe';
 import { Interface } from './interface/interface';
+import { Atelier, AvatarHumain } from './joueur/avatar';
+import { Cabine } from './joueur/cabine';
 import { CameraSuivi } from './joueur/camera';
 import { Controles, type Bouton } from './joueur/controles';
-import { AvatarSimple, Joueur } from './joueur/joueur';
+import { LOOKS_DEFAUT, type Look } from './joueur/garde-robe';
+import { Joueur } from './joueur/joueur';
 import { Physique } from './joueur/physique';
 import { Monde } from './monde/monde';
 import { emettre, sur } from './noyau/bus';
+import { creerChargeurs } from './noyau/chargeurs';
 import { Horloge, joursAvant } from './noyau/horloge';
 import { ecrireReglages, exporter, importer, lireReglages, REGLAGES_DEFAUT, toutEffacer, type Reglages, type Voeu } from './noyau/memoire';
 import { SALON } from './noyau/plan';
@@ -27,16 +32,53 @@ sons.regler(reglages.volume, reglages.muet);
 let entree = false; // le visiteur est dans le salon
 let demande = false; // il a cliqué sur « Entrer »
 let ouvrirSalon: (() => void) | null = null;
+const garde = new GardeRobe();
+let progres = 0;
+const avancement = (k: number) => {
+  progres = k;
+  ui.progres(k);
+  if (demande) garde.attente(k);
+};
+/** Ouvre la cabine d'essayage à l'entrée ; prête dès que l'écran 3D existe. */
+let choisirAvatar: (() => void) | null = null;
+let choixDemande = false;
 
 async function demarrer(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
   if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WEBGL');
   const rendu = new Rendu(canvas);
-  const [physique, monde] = await Promise.all([Physique.creer(), Monde.charger(rendu.renderer, horloge, (k) => ui.progres(k * 0.94))]);
-  const joueur = new Joueur(new AvatarSimple(monde.personnage), physique);
+  const chargeurs = creerChargeurs(rendu.renderer);
+  const avatar = new AvatarHumain(new Atelier(chargeurs.gltf, chargeurs.ktx2, Math.min(8, rendu.renderer.capabilities.getMaxAnisotropy())));
+  const cabine = new Cabine(rendu, avatar, garde.surface, garde.libre);
+  let salon: THREE.Scene | null = null;
+  const premier = avatar.habiller(reglages.look ?? LOOKS_DEFAUT.femme);
+  const actionsCabine = { cadrer: (b: boolean) => cabine.cadrer(b), geste: (e: Parameters<Cabine['essayer']>[0]) => cabine.essayer(e), essayer: (l: Look) => avatar.habiller(l), erreur: () => ui.toast('Ce vêtement n’a pas pu se charger. Vérifie ta connexion.') };
+  const quitterCabine = () => {
+    cabine.fermer(salon);
+    garde.fermer();
+  };
+  choisirAvatar = () => {
+    ui.cacherEntree();
+    garde.ouvrir({ look: reglages.look ?? LOOKS_DEFAUT.femme, titre: `Ton avatar, ${reglages.prenom}`, valider: 'Entrer dans le salon', test: TEST }, {
+      ...actionsCabine,
+      valider: (l) => {
+        reglages.look = l;
+        ecrireReglages(reglages);
+        demande = true;
+        if (ouvrirSalon) ouvrirSalon();
+        else garde.attente(progres);
+      },
+      annuler: () => {},
+    });
+    cabine.ouvrir();
+  };
+  if (choixDemande) choisirAvatar();
+  const [physique, monde] = await Promise.all([Physique.creer(), Monde.charger(rendu.renderer, chargeurs, premier, horloge, (k) => avancement(k * 0.94))]);
+  const joueur = new Joueur(avatar, physique);
   const camera = new CameraSuivi(physique, joueur);
   const voeux = monde.voeux;
-  monde.scene.add(joueur.avatar.objet);
+  salon = monde.scene;
+  if (!cabine.ouverte) salon.add(avatar.objet);
   monde.brancherPhysique(physique);
   rendu.lier(monde.scene, camera.camera);
   await voeux.charger().catch(() => {});
@@ -102,6 +144,7 @@ async function demarrer(): Promise<void> {
     emettre('date');
   }
   const jouerFinal = () => {
+    fermerGardeRobe();
     ui.fermerFeuille();
     vue = false;
     interactions.fermer(false);
@@ -109,6 +152,35 @@ async function demarrer(): Promise<void> {
     monde.sapin.appliquerJours(0);
     jours = 0;
     final.lancer();
+  };
+
+  // ---------- Garde-robe (Réglages) : le salon se met en pause derrière la cabine
+  const fermerGardeRobe = (garder?: Look) => {
+    if (!cabine.ouverte) return;
+    const ancien = reglages.look!;
+    quitterCabine();
+    if (garder) {
+      reglages.look = garder;
+      ecrireReglages(reglages);
+    }
+    avatar.habiller(garder ?? ancien).catch(() => {});
+    etats();
+  };
+  const ouvrirGardeRobe = () => {
+    if (cabine.ouverte || final.enCours) return;
+    if (joueur.assis) seLever();
+    if (vue) finVue();
+    interactions.fermer(false);
+    garde.ouvrir({ look: reglages.look ?? LOOKS_DEFAUT.femme, titre: 'Garde-robe', valider: 'Garder ce look', annuler: 'Annuler', test: TEST }, {
+      ...actionsCabine,
+      valider: (l) => {
+        fermerGardeRobe(l);
+        ui.toast('Nouveau look enregistré.');
+      },
+      annuler: () => fermerGardeRobe(),
+    });
+    cabine.ouvrir();
+    etats();
   };
 
   // ---------- États : assis, vue de la baie, carte en main, final
@@ -126,9 +198,9 @@ async function demarrer(): Promise<void> {
   function etats(): void {
     const cine = final.enCours && camera.cinema;
     ui.final(cine);
-    interactions.suspendu = !entree || cine || vue || joueur.assis || ui.feuilleOuverte;
-    controles.bloque = !entree || cine || ui.feuilleOuverte;
-    joueur.avatar.porter(!!voeux.enMain && !joueur.assis);
+    interactions.suspendu = !entree || cine || vue || joueur.assis || cabine.ouverte || ui.feuilleOuverte;
+    controles.bloque = !entree || cine || cabine.ouverte || ui.feuilleOuverte;
+    joueur.avatar.porter(!!voeux.enMain && !joueur.assis && !cabine.ouverte);
     if (joueur.assis) ui.indice('Bien installé.', 'rond', 'Se lever', seLever);
     else if (vue) ui.indice('La forêt, la nuit.', 'rond', 'Revenir', finVue);
     else if (voeux.enMain && !interactions.ouvert) ui.indice('Accroche ta carte sur un anneau doré du sapin.');
@@ -170,8 +242,16 @@ async function demarrer(): Promise<void> {
       inventaire();
     },
   });
+  // l'avatar s'approche, se tourne vers l'objet, puis tend la main ; l'effet a lieu au contact
+  const gesteEnCours = () => avatar.occupe || joueur.enTransition;
+  const tendre = (nom: 'saisir' | 'poser', cible: THREE.Vector3, effet?: () => void) => joueur.approcher(cible, () => avatar.geste(nom, cible, effet));
   declarerObjets(interactions, {
     monde, joueur, horloge, sons,
+    toucher: (cible, effet) => {
+      if (gesteEnCours()) return;
+      if (voeux.enMain) effet();
+      else tendre('saisir', cible, effet);
+    },
     sAsseoir: (place, cap) => {
       joueur.sAsseoir(place, cap);
       camera.transition();
@@ -180,6 +260,7 @@ async function demarrer(): Promise<void> {
       etats();
     },
     ecrireVoeu: () => ui.ecrire(null, (t, c) => {
+      tendre('saisir', new THREE.Vector3(-3.4, 0.5, 1.2));
       voeux.ecrire(t, c, reglages.prenom).catch(panneMemoire);
       sons.papier();
     }),
@@ -189,16 +270,26 @@ async function demarrer(): Promise<void> {
     },
     decrocherVoeu: (i) => {
       const v = voeux.sur(i);
-      if (v) voeux.decrocher(v).catch(panneMemoire);
-      sons.papier();
+      if (!v || gesteEnCours()) return;
+      interactions.fermer(false);
+      tendre('saisir', monde.sapin.emplacements[i].pos, () => {
+        if (voeux.sur(i) !== v) return;
+        voeux.decrocher(v).catch(panneMemoire);
+        sons.papier();
+      });
     },
     accrocher: (i) => {
       const v = voeux.enMain;
-      if (!v) return;
-      voeux.accrocher(v, i).catch(panneMemoire);
-      sons.papier();
-      sons.scintillement(0.7);
-      ui.toast('Ton vœu est accroché.');
+      if (!v || gesteEnCours()) return;
+      interactions.fermer(false);
+      // la carte quitte la main au moment où elle touche la branche
+      tendre('poser', monde.sapin.emplacements[i].pos, () => {
+        if (voeux.enMain !== v) return;
+        voeux.accrocher(v, i).catch(panneMemoire);
+        sons.papier();
+        sons.scintillement(0.7);
+        ui.toast('Ton vœu est accroché.');
+      });
     },
     revoirFinal: jouerFinal,
     regarderDehors: () => {
@@ -212,6 +303,10 @@ async function demarrer(): Promise<void> {
 
   // ---------- Boutons : Croix, Carré, Rond, Triangle
   function presser(b: Bouton): void {
+    if (cabine.ouverte) {
+      if (b === 'croix' || b === 'rond') garde.presser(b);
+      return;
+    }
     if (!entree) return;
     if (ui.feuilleOuverte) return ui.presser(b);
     if (final.enCours && camera.cinema) {
@@ -251,13 +346,16 @@ async function demarrer(): Promise<void> {
   };
   ui.surReglages = () => ui.reglages(reglages, {
     changer,
+    gardeRobe: ouvrirGardeRobe,
     niveauActuel: () => NOMS[rendu.niveau],
     exporter: telecharger,
     importer: async (texte) => {
       try {
         const d = importer(texte);
         await voeux.remplacer(d.voeux);
-        changer(d.reglages);
+        // une sauvegarde de la partie 1 ne contient pas d'avatar : on garde l'actuel
+        changer({ ...d.reglages, look: d.reglages.look ?? reglages.look });
+        if (reglages.look) avatar.habiller(reglages.look).catch(() => {});
         ui.toast(`Sauvegarde importée : ${d.voeux.length} vœu${d.voeux.length > 1 ? 'x' : ''}.`);
         return null;
       } catch (e) {
@@ -293,6 +391,11 @@ async function demarrer(): Promise<void> {
     requestAnimationFrame(image);
     const reel = (maintenant - avant) / 1000;
     avant = maintenant;
+    if (cabine.ouverte) {
+      // l'écran 3D appartient à la cabine ; à minuit, on revient au salon pour le final
+      if (!entree || fini || !horloge.reste().termine) return;
+      fermerGardeRobe();
+    }
     simuler(Math.min(0.05, Math.max(0, reel)));
     rendu.rendre(reel);
     rendu.mesurer(reel, entree);
@@ -346,13 +449,17 @@ async function demarrer(): Promise<void> {
   await rendu.renderer.compileAsync(monde.scene, camera.camera);
   simuler(0.001);
   rendu.rendre(0.016);
-  ui.progres(1);
+  avancement(1);
+  if (cabine.ouverte) cabine.dessiner();
   ui.etat('Le salon est prêt.');
   animer(!document.hidden);
 
   ouvrirSalon = () => {
     if (entree) return;
     entree = true;
+    garde.attente(null);
+    quitterCabine();
+    rendu.dimensionner();
     camera.transition(1.6);
     etats();
     ui.ouvrir();
@@ -362,21 +469,30 @@ async function demarrer(): Promise<void> {
   };
   if (demande) ouvrirSalon();
   // Accès réservé aux tests automatiques, uniquement avec ?test=1
-  if (TEST) Object.assign(window, { __salon: { monde, joueur, camera, interactions, horloge, final, rendu, voeux, controles, simuler, presser, etats, animer, changementDate } });
+  if (TEST) Object.assign(window, { __salon: { monde, joueur, camera, interactions, horloge, final, rendu, voeux, avatar, cabine, garde, reglages, controles, simuler, presser, etats, animer, changementDate } });
 }
 
-ui.entree(reglages.prenom, (prenom) => {
-  reglages.prenom = prenom;
-  ecrireReglages(reglages);
-  sons.demarrer(); // le premier geste autorise le son
-  demande = true;
-  if (ouvrirSalon) ouvrirSalon();
-  else ui.attente();
+ui.entree(reglages, {
+  valider: (prenom) => {
+    reglages.prenom = prenom;
+    ecrireReglages(reglages);
+    sons.demarrer(); // le premier geste autorise le son
+    choixDemande = true;
+    choisirAvatar?.();
+  },
+  continuer: () => {
+    sons.demarrer();
+    demande = true;
+    if (ouvrirSalon) ouvrirSalon();
+    else ui.attente();
+  },
 });
 // le compte à rebours vit déjà sur l'écran d'entrée
 const tic = setInterval(() => (entree ? clearInterval(tic) : ui.maj(horloge.reste())), 250);
 ui.maj(horloge.reste());
 demarrer().catch((e: Error) => {
   console.error(e);
+  garde.fermer();
+  document.querySelector('#entree')!.classList.remove('parti');
   ui.etat(e.message === 'WEBGL' ? 'Ce navigateur n’affiche pas la 3D. Essaie avec Chrome ou Safari à jour.' : 'Le salon n’a pas pu se charger. Vérifie ta connexion puis recharge la page.', true);
 });

@@ -1,6 +1,6 @@
 {
   "name": "minuit-au-salon",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Minuit au Salon — le salon de Noël 3D de Teddy, avec compte à rebours du Nouvel An",
@@ -12,6 +12,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "assets:telecharger": "node outils/telecharger-assets.mjs",
     "assets:construire": "node outils/construire-assets.mjs",
+    "assets:avatars": "node outils/construire-avatars.mjs",
     "assets:lumiere": "node outils/cuire-lumiere.mjs",
     "logo": "node outils/construire-logo.mjs",
     "test:e2e": "node tests/e2e.mjs"

@@ -17,6 +17,12 @@ Mode test (simuler la date, voir le final tout de suite) : ajouter `?test=1` à 
 | Annuler, courir (maintenir) | Rond | Échap, C (courir : Maj) | Rond / B |
 | Mes vœux | Triangle | Tab ou I | Triangle / Y |
 
+## Avatar et garde-robe
+
+À la première visite : prénom, puis personnage (femme ou homme), peau, coiffure, tenue, short, chaussures, combinaison de froid. Au retour, le bouton « Continuer » reprend le même avatar. Pour en changer : réglages (en haut à droite) > Garde-robe.
+
+En mode test, la garde-robe montre aussi un bouton par geste : marcher, courir, s'asseoir, attraper, porter, poser, boire, caresser.
+
 ## Modifier le site
 
 1. Installer Node.js 22 ou plus récent (bouton « LTS ») : https://nodejs.org
@@ -62,15 +68,17 @@ source/src/main.ts                         démarrage et assemblage
 source/src/noyau/                          plan, horloge, mémoire, sons, rendu, bus d'événements
 source/src/monde/                          architecture, lumière, décor, cheminée, train, extérieur, feux d'artifice
 source/src/sapin/  compte/  voeux/         sapin et décorations du jour, compte à rebours, cartes de vœux
-source/src/joueur/                         personnage, commandes, caméra, collisions
+source/src/joueur/                         avatar, garde-robe, cabine d'essayage, commandes, caméra, collisions
 source/src/interactions/                   système commun : un objet = une fiche dans objets.ts
 source/src/interface/                      écrans, panneaux, réglages, icônes
 source/src/final.ts                        déroulé de minuit
 source/public/                             modèles, textures, lumière pré-calculée, logo
-source/outils/                             scripts qui fabriquent les modèles, la lumière et le logo
+source/outils/                             scripts qui fabriquent les modèles, les avatars, la lumière et le logo
 source/tests/                              tests automatiques
 ```
 
 Après une modification de `plan.ts`, `architecture.ts` ou `poses.ts`, relancer `npm run assets:lumiere` (environ 6 minutes) pour recalculer la lumière.
+
+Pour changer un vêtement ou une couleur : modifier `outils/avatars/garde-robe.mjs`, puis `npm run assets:telecharger` (une fois, demande l'outil `gh` connecté à GitHub) et `npm run assets:avatars` (environ 5 minutes). Les noms affichés sont dans `src/joueur/garde-robe.ts`.
 
 Crédits et licences : [CREDITS.txt](CREDITS.txt).
