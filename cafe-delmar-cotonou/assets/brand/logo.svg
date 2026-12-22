@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-labelledby="title desc">
+  <title id="title">Logo Café Delmar — Café · Bar · Grillades</title>
+  <desc id="desc">Enseigne ronde crème cerclée de bambou, Delmar en script bleu-vert et Café en script bordeaux.</desc>
+  <defs>
+    <radialGradient id="cream" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#FBF6EA"/>
+      <stop offset="100%" stop-color="#EFE3C8"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E8CF98"/>
+      <stop offset="50%" stop-color="#CFA968"/>
+      <stop offset="100%" stop-color="#A78245"/>
+    </linearGradient>
+  </defs>
+  <circle cx="120" cy="120" r="116" fill="url(#rim)"/>
+  <circle cx="120" cy="120" r="110" fill="url(#cream)" stroke="#B89554" stroke-width="1"/>
+  <path d="M 46 152 A 94 94 0 1 1 212 134" fill="none" stroke="#1E5C62" stroke-width="2.5" stroke-linecap="round"/>
+  <g transform="rotate(4 125 108)" fill="none" stroke="#1E5C62" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 48 126 C 45 105, 50 80, 66 74 C 84 67, 98 78, 95 97 C 92 118, 72 132, 55 127 C 50 125, 48 122, 49 118"/>
+    <path d="M 95 114 C 104 101, 116 98, 115 106 C 114 113, 101 115, 103 121 C 105 128, 114 125, 120 117"/>
+    <path d="M 119 117 C 126 105, 134 82, 131 77 C 127 73, 120 92, 122 109 C 123 119, 127 122, 133 114"/>
+    <path d="M 130 115 C 134 104, 137 100, 138 102 C 139 106, 135 117, 137 118 C 141 118, 144 101, 149 101 C 154 101, 149 117, 151 118 C 154 118, 158 101, 163 101"/>
+    <path d="M 171 105 C 175 100, 181 101, 178 111 C 176 119, 169 121, 169 114 C 169 107, 178 100, 181 103 C 179 111, 179 120, 186 115"/>
+    <path d="M 185 115 C 189 109, 191 101, 192 102 C 193 106, 197 101, 201 101"/>
+  </g>
+  <path d="M 28 137 C 68 152, 138 150, 208 116 C 146 146, 72 146, 28 137 Z" fill="#1E5C62" transform="translate(-4 2)"/>
+  <g transform="rotate(11 182 62)" fill="none" stroke="#8E2C52" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 169 58 C 165 52, 157 55, 156 63 C 155 70, 162 72, 167 67"/>
+    <path d="M 170 61 C 173 58, 177 59, 175 64 C 174 68, 169 68, 169 64 C 169 61, 175 60, 176 61 C 175 65, 176 68, 180 65"/>
+    <path d="M 180 66 C 185 57, 188 47, 187 45 C 186 43, 183 50, 184 61 C 185 67, 189 66, 192 62"/>
+    <path d="M 179 55 L 192 53"/>
+    <path d="M 193 63 C 197 58, 203 58, 202 62 C 201 65, 194 66, 195 69 C 197 71, 201 68, 204 66"/>
+    <path d="M 197 53 L 201 48" stroke-width="2.5"/>
+  </g>
+  <text x="120" y="184" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="12.5" letter-spacing="0.7" fill="#1C4E54">Café · Bar · Grillades</text>
+</svg>
