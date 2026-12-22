@@ -213,7 +213,7 @@ html:not(.en3d):not(.haut) .barre { background: rgba(13, 21, 48, .97); }
   .barre nav a:not(.bouton) { flex: 1; text-align: center; padding: .95rem .2rem .75rem; }
   .barre nav .bouton { padding: .6rem 1.05rem; }
   .en3d .volet::before, .en3d .volet.pied-mur::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .82) 44%, rgba(8, 13, 31, 0) 72%); }
-  @media (max-height: 45rem) { .en3d #avis .volet::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .84) 62%, rgba(8, 13, 31, 0) 92%); } .en3d #accueil .volet::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .84) 48%, rgba(8, 13, 31, 0) 74%); } .en3d .volet.pied-mur::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .86) 53%, rgba(8, 13, 31, 0) 70%); } }
+  @media (max-height: 45rem) { .en3d #salle .volet::before { background: linear-gradient(to top, rgba(8, 13, 31, .96), rgba(8, 13, 31, .78) 46%, rgba(8, 13, 31, .58) 66%, rgba(8, 13, 31, 0) 84%); } .en3d #avis .volet::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .84) 62%, rgba(8, 13, 31, 0) 92%); } .en3d #accueil .volet::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .84) 48%, rgba(8, 13, 31, 0) 74%); } .en3d .volet.pied-mur::before { background: linear-gradient(to top, rgba(8, 13, 31, .97), rgba(8, 13, 31, .86) 53%, rgba(8, 13, 31, 0) 70%); } }
   .texte { max-width: 36rem; }
   #accueil .volet { padding-bottom: clamp(1.4rem, 4vh, 3rem); }
   #accueil .signature { display: none; }

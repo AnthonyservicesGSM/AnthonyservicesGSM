@@ -93,7 +93,31 @@ const LUMIERE = /* glsl */`
 uniform sampler2D tLM; uniform float uEch, uEcart; uniform vec3 uTon;
 vec3 lumiere(vec2 uv){ vec3 c = texture2D(tLM, uv).rgb; float m = dot(c, vec3(.299, .587, .114)); return pow(max(m * uTon + (c - m) / uEcart, 0.), vec3(2.2)) * uEch; }
 `;
-const unifLumiere = (l) => ({ tLM: { value: l.lm }, uEch: { value: l.echelle }, uEcart: { value: l.ecart }, uTon: { value: new THREE.Vector3(...l.ton) } });
+const unifLumiere = (l) => ({ tLM: l.lm, uEch: { value: l.echelle }, uEcart: { value: l.ecart }, uTon: { value: new THREE.Vector3(...l.ton) } });
+
+/**
+ * Efface les carrés laissés par la compression WebP sur les murs unis : moyenne des points voisins de teinte presque égale, donc sans toucher aux ombres.
+ * Deux passes (pas de 1 puis de 3), résultat sur 10 bits par couleur. Renvoie la cible à garder.
+ */
+export function lisserLumiere(rendu, tex) {
+  const n = tex.image.width, cible = () => new THREE.WebGLRenderTarget(n, n, { type: 'UNSIGNED_INT_2_10_10_10_REV', internalFormat: 'RGB10_A2', depthBuffer: false });
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { t: { value: tex }, pas: { value: 1 } }, depthTest: false, depthWrite: false,
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy * 2., 0., 1.); }',
+    fragmentShader: /* glsl */`
+uniform sampler2D t; uniform int pas; const vec3 LUM = vec3(.299, .587, .114);
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy), fin = textureSize(t, 0) - 1; vec3 c = texelFetch(t, p, 0).rgb, s = vec3(0.); float w = 0.;
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+    vec3 q = texelFetch(t, clamp(p + ivec2(x, y) * pas, ivec2(0), fin), 0).rgb, d = (q - c) * 255.; float l = dot(d, LUM); d = abs(d - l);
+    float r = max(d.r, max(d.g, d.b)), k = exp(-l * l / 9. - r * r / 36.) * exp2(-float(x * x + y * y) * .62); s += q * k; w += k;
+  }
+  gl_FragColor = vec4(s / w, 1.);
+}`,
+  }), carre = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat), cam = new THREE.Camera(), a = cible(), b = cible(); carre.frustumCulled = false;
+  rendu.setRenderTarget(a); rendu.render(carre, cam); mat.uniforms.t.value = a.texture; mat.uniforms.pas.value = 3; rendu.setRenderTarget(b); rendu.render(carre, cam); rendu.setRenderTarget(null);
+  a.dispose(); tex.dispose(); mat.dispose(); carre.geometry.dispose(); return b;
+}
 
 function matiere(defs, frag, unif = {}, opt = {}) {
   const m = new THREE.ShaderMaterial({

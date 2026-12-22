@@ -7,7 +7,7 @@ for n, c, t in [
     ('stone', '#b7b0a6', 1.5), ('slate', '#3a4252', 1.5), ('goldWood', '#ad8a53', .6), ('oakLight', '#cbab86', .8), ('oak', '#9a7049', .85),
     ('floor', '#80715f', 2.4), ('asphalt', '#2c2d31', 4.0), ('sidewalk', '#55545a', 3.0), ('paint', '#cfcfca', 1.0), ('black', '#141519', 1), ('grey', '#5d5e64', 1),
     ('leather', '#7b5034', .5), ('yellow', '#e2a32b', 1), ('potblue', '#2f55cf', 1), ('leaf', '#2d4b25', 1), ('petal', '#2f3fd6', 1), ('goldLeaf', '#c99a3e', 1),
-    ('gold', '#d9bd8a', 1), ('steel', '#c9ccd1', 1), ('brass', '#c9a04c', 1), ('napkin', '#28307a', 1), ('letter', '#f4f1ec', 1), ('signGold', '#e0a04a', 1),
+    ('gold', '#d9bd8a', 1), ('steel', '#c9ccd1', 1), ('brass', '#c9a04c', 1), ('napkin', '#eeeae1', 1), ('letter', '#f4f1ec', 1), ('signGold', '#e0a04a', 1),
     ('lampWhite', '#f2f2ef', 1), ('red', '#7c1526', 1), ('bollard', '#22509a', 1), ('green1', '#16301b', 1), ('green2', '#2f4a1c', 1), ('amber', '#6a3c10', 1),
     ('blanc', '#c9b979', 1), ('label', '#ece6d6', 1), ('capRed', '#6d1420', 1), ('winDark', '#1a2130', 1), ('shutter', '#dcdcd8', 1), ('neighbour', '#cfd3c6', 1.5),
     ('neighbour2', '#b9aca3', 1.5), ('frameWhite', '#e7e6e2', 1), ('curtain', '#d8c6a6', 1), ('plate', '#1f3f8f', 1), ('tile', '#6a625b', 1), ('art', '#8c8468', 1), ('paper', '#f3efe4', 1)]:
@@ -155,8 +155,8 @@ def lockup(cx, zmid, cap, name='LA TENTATION DES METS', sp=.012):
 
 tr, wr = text_poly('RESTAURANT', 'Urbanist-600.ttf', .20, .012)
 banner(VE, 'xz', .88, 3.82, 2.92, 3.34, 0, [(shapely.affinity.translate(tr, 2.35 - wr / 2, 3.03), 'letter', .014)])
-banner(VE, 'xz', 5.62, 9.62, 2.97, 3.45, 0, lockup(7.62, 3.205, .19))
-banner(VE, 'yz', 1.0, 5.15, 3.05, 3.53, W, lockup(3.08, 3.285, .19))
+banner(VE, 'xz', 5.62, 9.62, 2.97, 3.45, 0, lockup(7.64, 3.21, .16))
+banner(VE, 'yz', 1.0, 5.15, 3.05, 3.53, W, lockup(3.095, 3.29, .165))
 
 
 def strip_lamp(plane_, a0, a1, z, d):
@@ -195,7 +195,7 @@ for sgn in (-1, 1):
 VE.add(g_tube([(W + .40 + .345 * cos(a), yy, 3.13 + .345 * sin(a)) for a in np.linspace(0, 2 * pi, 32, endpoint=False)], .022, 6, closed=True), 'disque')
 s2 = signature_poly(.27); VE.add(g_extrude(shapely.affinity.translate(s2, W + .40 - s2.bounds[2] / 2, 3.03), 'xz', yy - .02, yy - .032, back=False), 'signGold')
 VE.add(g_box(W + .10, W + .70, yy - .012, yy + .012, 2.62, 2.76, .3), 'disque')
-t, w = text_poly('LA TENTATION DES METS', 'Urbanist-600.ttf', .036, .002); VE.add(g_extrude(shapely.affinity.translate(t, W + .40 - w / 2, 2.672), 'xz', yy - .012, yy - .018, back=False), 'letter')
+t, w = text_poly('LA TENTATION DES METS', 'Urbanist-600.ttf', .028, .002); VE.add(g_extrude(shapely.affinity.translate(t, W + .40 - w / 2, 2.676), 'xz', yy - .012, yy - .018, back=False), 'letter')
 
 # porte-menu extérieur
 MB = (9.60, 10.42, 1.12, 1.72)
@@ -393,7 +393,7 @@ I.face(hood, 'xy', HZ, 'navyInt', -1, .7)
 hp = [(5.62, 6.2), (5.62, 4.35), (6.35, 3.42), (10.45, 3.42), (10.45, 6.2)]
 I.ring(np.array(hp), 'xy', HZ, CE, 'navyInt', inward=False, closed=False, dens=1.0, brk=20)
 trim(VI, np.array([[5.62, 6.18, HZ + .008], [5.62, 4.35, HZ + .008], [6.35, 3.42, HZ + .008], [10.45, 3.42, HZ + .008], [10.45, 6.18, HZ + .008]]), .022)
-for poly, mat, th in lockup(8.42, 2.56, .185): VI.add(g_extrude(shapely.segmentize(poly, .35), 'xz', 3.42, 3.42 - th, back=False), mat)
+for poly, mat, th in lockup(8.42, 2.56, .168): VI.add(g_extrude(shapely.segmentize(poly, .35), 'xz', 3.42, 3.42 - th, back=False), mat)
 for x in (6.75, 7.65, 8.55, 9.45, 10.05): LIGHTS.append(('spot', (x, 3.78, HZ - .03), (x, 3.9, 0), 13, 95, 'warm')); emit('warm', g_tr(spot_disc(), T(x, 3.78, HZ))); VI.add(g_tr(spot_ring(), T(x, 3.78, HZ)), 'steel')
 for x in (7.2, 8.4, 9.6): LIGHTS.append(('spot', (x, 2.75, CE - .02), (x, 3.42, 2.5), 11, 80, 'warm')); emit('warm', g_tr(spot_disc(), T(x, 2.75, CE))); VI.add(g_tr(spot_ring(), T(x, 2.75, CE)), 'letter')
 # étagères du fond, bouteilles, verrerie

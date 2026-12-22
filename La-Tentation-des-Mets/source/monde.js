@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { lisse } from './parcours.js';
-import { U, matLM, matSol, matVC, matLampe, matImage, matPhoto, matCiel, matMiroir, matVitre, matVerre, halos } from './matieres.js';
+import { U, lisserLumiere, matLM, matSol, matVC, matLampe, matImage, matPhoto, matCiel, matMiroir, matVitre, matVerre, halos } from './matieres.js';
 
 const attendre = () => new Promise((r) => requestAnimationFrame(() => r()));
 
@@ -35,7 +35,8 @@ export class Monde {
       pas(this.tex(d + 'tableau-fleurs.webp', { aniso: 4, droit: true })), pas(this.tex(d + 'tableau-geometrique.webp', { droit: true })), pas(this.tex(d + 'porte-menu.webp', { aniso: 4, droit: true })), pas(this.tex(d + 'carte-table.webp', { aniso: 8, droit: true })), pas(this.tex(d + 'ciel.webp', { mip: false }))]);
     const info = this.info = g.scene.userData.verres ? g.scene.userData : g.scene.children[0]?.userData?.verres ? g.scene.children[0].userData : g.parser.json.scenes[0].extras;
     const K = info.uvK, vc = (tex, rug, teinte = 1) => matVC({ tex, uvK: K, rug, teinte }), plain = matVC({}), ecart = info.ecartTeinte;
-    const dedans = { lumiere: { lm: LI, echelle: info.echelleDedans, ton: info.teinteDedans, ecart }, uvK: K }, dehors = { lumiere: { lm: LE, echelle: info.echelleDehors, ton: info.teinteDehors, ecart }, uvK: K };
+    this.lumieres = [LI, LE].map((image) => ({ image, lm: { value: image } })); const [LD, LH] = this.lumieres;
+    const dedans = { lumiere: { lm: LD.lm, echelle: info.echelleDedans, ton: info.teinteDedans, ecart }, uvK: K }, dehors = { lumiere: { lm: LH.lm, echelle: info.echelleDehors, ton: info.teinteDehors, ecart }, uvK: K };
     const mats = {
       lm_int_floor: matLM({ ...dedans, tex: sol, rug: .40, bump: 1.1 }), lm_int_oak: matLM({ ...dedans, tex: chene, rug: .34, bump: .5 }), lm_int_oakLight: matLM({ ...dedans, tex: clair, rug: .5 }), lm_int_plain: matLM({ ...dedans, relief: peint }),
       lm_ext_asphalt: matSol({ ...dehors, tex: bitume, flaques, humide: 1 }), lm_ext_sidewalk: matSol({ ...dehors, tex: bitume, flaques, humide: .72, teinte: 2.1 }), lm_ext_plain: matLM({ ...dehors, relief: peint }),
@@ -77,6 +78,7 @@ export class Monde {
   async preparer() {
     const r = this.rendu, vide = new THREE.WebGLCubeRenderTarget(4); for (const k of ['tExt', 'tBar', 'tSal', 'tGal']) U[k].value = vide.texture;
     this.vide2 = new THREE.WebGLRenderTarget(4, 4); U.tSol.value = this.vide2.texture;
+    for (const l of this.lumieres) { l.lm.value = lisserLumiere(r, l.image).texture; await attendre(); }
     const vus = new Set(); this.racine.traverse((o) => { const u = o.material?.uniforms; if (u) for (const v of Object.values(u)) if (v.value?.isTexture && v.value.image && !v.value.isRenderTargetTexture) vus.add(v.value); });
     for (const t of vus) { r.initTexture(t); await attendre(); }
     if (r.compileAsync) await r.compileAsync(this.scene, this.camera).catch(() => {});
