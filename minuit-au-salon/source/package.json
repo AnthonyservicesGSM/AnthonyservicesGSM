@@ -1,0 +1,46 @@
+{
+  "name": "minuit-au-salon",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minuit au Salon — le salon de Noël 3D de Teddy, avec compte à rebours du Nouvel An",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && node outils/ecrire-credits.mjs && node -e \"fs.rmSync('../app',{recursive:true,force:true})\" && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "assets:telecharger": "node outils/telecharger-assets.mjs",
+    "assets:construire": "node outils/construire-assets.mjs",
+    "assets:lumiere": "node outils/cuire-lumiere.mjs",
+    "logo": "node outils/construire-logo.mjs",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/marcellus": "^5.3.1",
+    "n8ao": "^2.1.2",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "@sparticuz/chromium": "^158.0.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "fbx2gltf": "^0.9.7-p1",
+    "ktx2-encoder": "^0.6.0",
+    "meshoptimizer": "^1.3.0",
+    "opentype.js": "^2.0.2",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "three-mesh-bvh": "^0.10.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

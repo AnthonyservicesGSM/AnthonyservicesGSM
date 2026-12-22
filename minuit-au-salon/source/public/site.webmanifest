@@ -1,0 +1,16 @@
+{
+  "name": "Minuit au Salon",
+  "short_name": "Minuit",
+  "description": "Un salon de Noël en 3D et le compte à rebours de 2027.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#070b1c",
+  "theme_color": "#070b1c",
+  "icons": [
+    { "src": "logo/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "logo/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "logo/icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
