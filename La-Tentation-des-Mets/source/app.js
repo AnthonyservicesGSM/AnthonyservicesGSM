@@ -58,16 +58,26 @@ $$('#grille a').forEach((a, i) => a.addEventListener('click', (e) => { e.prevent
 /* ---------- Défilement -> étape de la visite ---------- */
 const etapes = $$('.etape').map((s) => { const [a, b] = s.dataset.t.split(' ').map(Number); return { s, a, b, volet: $('.volet', s), feuille: $('.papier, .pratique', s) }; });
 const liens = $$('.barre nav a[href^="#"]'), etat = creerParcours();
-let plan = [], monde = null, tCible = 0, tCam = 0, vh = innerHeight;
+let plan = [], monde = null, tCible = 0, tCam = 0, vh = innerHeight, large = innerWidth, place = null, reprise = 0;
 const regard = { x: 0, y: 0 }, vise = { x: 0, y: 0 }; let glisse = null;
 
 function mesurer() {
-  vh = innerHeight;
+  const ici = innerWidth !== large && place; vh = innerHeight; large = innerWidth;
   plan = etapes.filter((e) => e.s.offsetHeight).map((e) => {
     const r = e.s.getBoundingClientRect(), y = r.top + scrollY, f = e.feuille?.getBoundingClientRect();
     return { ...e, y, y1: Math.max(y, y + r.height - vh), f0: f ? f.top + scrollY : 0, f1: f ? f.bottom + scrollY : 0 };
   });
+  if (ici) { const y = () => scrollTo(0, retrouver(ici)); y(); clearTimeout(reprise); reprise = setTimeout(y, 350); }   // deux fois : certains navigateurs déplacent la page après la rotation
   suivre();
+}
+/** Place dans la visite, indépendante de la taille de l'écran : le visiteur la garde quand il tourne son téléphone. */
+function reperer(S) {
+  let i = plan.length - 1; while (i && S < plan[i].y) i--; const p = plan[i], q = plan[i + 1];
+  return { s: p.s, k: S <= p.y1 || !q ? Math.min(1, (S - p.y) / Math.max(1, p.y1 - p.y)) : 1 + (S - p.y1) / Math.max(1, q.y - p.y1) };
+}
+function retrouver({ s, k }) {
+  const i = plan.findIndex((p) => p.s === s), p = plan[i], q = plan[i + 1]; if (!p) return scrollY;
+  return k <= 1 || !q ? p.y + k * (p.y1 - p.y) : p.y1 + (k - 1) * (q.y - p.y1);
 }
 function etapeA(S) {
   const P = plan; if (S <= P[0].y) return P[0].a;
@@ -81,7 +91,7 @@ function etapeA(S) {
 }
 let actif = '';
 function suivre() {
-  const S = Math.max(0, scrollY), en3d = racine.classList.contains('en3d'); racine.classList.toggle('haut', S < vh * .35);
+  const S = Math.max(0, scrollY), en3d = racine.classList.contains('en3d'); if (innerWidth === large) place = reperer(S); racine.classList.toggle('haut', S < vh * .35);
   racine.classList.toggle('sur-feuille', plan.some((p) => p.feuille && S + 72 > p.f0 && S + 8 < p.f1));
   if (en3d) for (const p of plan) if (p.volet) {
     const v = Math.min(lisse(p.y - vh * .6, p.y - vh * .1, S), 1 - lisse(p.y1 + vh * .1, p.y1 + vh * .55, S)), t = v.toFixed(3); if (p.v !== t) { p.v = t; p.volet.style.setProperty('--v', t); p.volet.classList.toggle('loin', v < .3); }
@@ -91,7 +101,7 @@ function suivre() {
   if (calme.matches) { const p = [...plan].reverse().find((q) => S >= q.y - vh * .55) || plan[0]; if (p.a !== tCible) { tCible = tCam = p.a; if (monde) { reveiller(); $('#vue').animate?.([{ opacity: 0 }, { opacity: 1 }], 280); } } return; }
   tCible = etapeA(S); reveiller();
 }
-addEventListener('scroll', suivre, { passive: true });
+addEventListener('scroll', suivre, { passive: true }); for (const g of ['touchstart', 'pointerdown', 'wheel', 'keydown']) addEventListener(g, () => clearTimeout(reprise), { passive: true });
 
 /* ---------- Image par image, uniquement quand quelque chose bouge ---------- */
 let demande = 0, avant = 0, lents = 0, vus = 0, duree = 0, depuis = 0;
@@ -122,7 +132,7 @@ vue.addEventListener('click', (e) => { if (vue.dataset.a || !monde?.ouvert || tC
 
 /* ---------- Accès direct depuis le menu : fondu, puis arrivée sur place ---------- */
 const rideau = $('.rideau'), pause = (ms) => new Promise((r) => setTimeout(r, ms));
-const poserIci = () => { mesurer(); tCam = tCible; reveiller(); };
+const poserIci = () => { clearTimeout(reprise); mesurer(); tCam = tCible; reveiller(); };
 async function aller(id) {
   const p = plan.find((q) => q.s.id === id); if (!p) return;
   rideau.classList.add('ferme'); await pause(calme.matches ? 0 : 250);
