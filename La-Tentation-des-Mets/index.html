@@ -1,0 +1,381 @@
+<!doctype html>
+<!-- data-whatsapp : numéro au format international sans « + » (ex. 33612345678). Vide : les boutons lancent un appel. -->
+<html lang="fr" data-whatsapp="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Tentation des Mets, restaurant à Brest</title>
+<meta name="description" content="Entrez dans le restaurant en 3D : la salle, la carte et ses prix, les photos des plats, les horaires. 2 rue de l’Observatoire, 29200 Brest. Réservation au 02 98 85 22 72.">
+<meta name="theme-color" content="#0d1530">
+<meta name="format-detection" content="telephone=no">
+<link rel="canonical" href="https://anthonyservicesgsm.github.io/AnthonyservicesGSM/La-Tentation-des-Mets/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="La Tentation des Mets">
+<meta property="og:description" content="Entrez dans le restaurant en 3D. Carte, photos, horaires et réservation. Brest, 2 rue de l’Observatoire.">
+<meta property="og:url" content="https://anthonyservicesgsm.github.io/AnthonyservicesGSM/La-Tentation-des-Mets/">
+<meta property="og:image" content="https://anthonyservicesgsm.github.io/AnthonyservicesGSM/La-Tentation-des-Mets/partage.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="preload" href="polices/arapey-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/urbanist-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>
+(function (c) {
+  c.add('js', 'haut');
+  try { var g = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); if (g) { c.add('en3d'); var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } } catch (e) { /* visite sans 3D */ }
+})(document.documentElement.classList);
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Restaurant",
+  "name": "La Tentation des Mets",
+  "url": "https://anthonyservicesgsm.github.io/AnthonyservicesGSM/La-Tentation-des-Mets/",
+  "image": "https://anthonyservicesgsm.github.io/AnthonyservicesGSM/La-Tentation-des-Mets/partage.jpg",
+  "telephone": "+33298852272",
+  "priceRange": "20–60 €",
+  "servesCuisine": "Cuisine traditionnelle française",
+  "address": { "@type": "PostalAddress", "streetAddress": "2 rue de l’Observatoire", "postalCode": "29200", "addressLocality": "Brest", "addressCountry": "FR" },
+  "geo": { "@type": "GeoCoordinates", "latitude": 48.3924506, "longitude": -4.4921192 },
+  "openingHours": ["Tu-Fr 12:00-15:00", "Tu-Fr 19:00-22:00", "Sa 19:00-22:00"],
+  "specialOpeningHoursSpecification": [
+    { "@type": "OpeningHoursSpecification", "validFrom": "2026-12-24", "validThrough": "2026-12-24", "opens": "12:00", "closes": "15:00" },
+    { "@type": "OpeningHoursSpecification", "validFrom": "2026-12-25", "validThrough": "2026-12-27", "opens": "00:00", "closes": "00:00" }
+  ],
+  "hasMenu": "https://anthonyservicesgsm.github.io/AnthonyservicesGSM/La-Tentation-des-Mets/#carte"
+}
+</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="evitement" href="#carte">Aller à la carte</a>
+
+<div class="scene" aria-hidden="true">
+  <picture>
+    <source srcset="facade-portrait.webp" media="(max-aspect-ratio: 4/5)">
+    <img src="facade.webp" alt="" width="1920" height="1080" fetchpriority="high">
+  </picture>
+  <canvas id="vue"></canvas>
+</div>
+
+<header class="barre">
+  <a class="marque" href="#accueil" aria-label="La Tentation des Mets, retour à l’entrée">
+    <img src="logo.svg" alt="" width="56" height="56">
+    <span>La Tentation des Mets</span>
+  </a>
+  <nav aria-label="Navigation">
+    <a href="#carte">La carte</a>
+    <a href="#photos">Photos</a>
+    <a href="#infos">Infos</a>
+    <a class="bouton" data-reserver href="tel:+33298852272">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2 1.6a13 13 0 0 0 5.6 5.6l1.6-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17.3 17.3 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></svg>
+      <span>Réserver</span>
+    </a>
+  </nav>
+</header>
+
+<main>
+  <section id="accueil" class="etape" data-t="0 .35">
+    <div class="volet bas">
+      <div class="texte">
+        <svg class="signature" viewBox="306 188 660 480" aria-hidden="true"><use href="#tm"/></svg>
+        <h1>La Tentation <span>des Mets</span></h1>
+        <p class="accroche">Plongez dans un océan de saveurs.</p>
+        <p class="lieu">Cuisine de saison et produits locaux, au cœur de Brest</p>
+        <a class="bouton grand" data-reserver href="tel:+33298852272">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2 1.6a13 13 0 0 0 5.6 5.6l1.6-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17.3 17.3 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></svg>
+          <span>Réserver / Commander <small>02 98 85 22 72</small></span>
+        </a>
+        <p class="invite"><i aria-hidden="true"></i><span id="invite">Défilez pour entrer</span></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="facade" class="etape" data-t="1 1.3">
+    <div class="volet bas">
+      <figure class="texte citation">
+        <blockquote><p>«&nbsp;Derrière une façade bleu océan, ce petit bistrot contemporain cultive une simplicité sans <span class="lie">faux-semblant.&nbsp;»</span></p></blockquote>
+        <figcaption>Guide MICHELIN 2026</figcaption>
+        <p class="plus">Une toque au Gault&amp;Millau 2026</p>
+      </figure>
+    </div>
+  </section>
+
+  <section id="bar" class="etape" data-t="3.9 4.4">
+    <div class="volet bas">
+      <div class="texte">
+        <h2>Le bar</h2>
+        <p>Cocktails, vins et apéritifs pour commencer. Puis, avec votre menu, un accord mets et vins&nbsp;: trois verres pour 24&nbsp;€, quatre pour 28&nbsp;€.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="salle" class="etape" data-t="5.4 6.4">
+    <div class="volet bas">
+      <div class="texte">
+        <h2>La salle</h2>
+        <p>Du blanc, un bleu profond, des touches d’or.</p>
+        <figure class="avis">
+          <blockquote><p>«&nbsp;Un accueil et un service irréprochables. Une cuisine excellente, une recherche et une originalité des associations sans tomber dans l’extravagant, des cuissons maitrisées, des sauces de dingue.&nbsp;»</p></blockquote>
+          <figcaption>Mathieu Colombo, avis Google</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="carte" class="etape longue" data-t="7 7.6">
+    <div class="papier">
+      <h2>La carte</h2>
+      <div class="onglets" role="tablist" aria-label="Choisir un menu">
+        <button type="button" role="tab" id="o-fete" aria-controls="m-fete" aria-selected="true" data-fin="2026-12-31">31&nbsp;décembre</button>
+        <button type="button" role="tab" id="o-soir" aria-controls="m-soir" aria-selected="false">Soir</button>
+        <button type="button" role="tab" id="o-midi" aria-controls="m-midi" aria-selected="false">Midi</button>
+        <button type="button" role="tab" id="o-tentation" aria-controls="m-tentation" aria-selected="false">Tentation</button>
+      </div>
+
+      <article class="menu fete" id="m-fete" role="tabpanel" aria-labelledby="o-fete">
+        <img class="sapin haut" src="sapin.svg" alt="" loading="lazy" width="280" height="230">
+        <img class="sapin pied" src="sapin.svg" alt="" loading="lazy" width="280" height="230">
+        <h3>Menu 31 décembre</h3>
+        <p class="formule">Menu unique hors boissons</p>
+        <p class="prix-seul">80&nbsp;€ <span>par personne</span></p>
+        <h4>Mises en bouche apéritives</h4>
+        <ul class="plats">
+          <li><p>Croque-monsieur comté et vin jaune</p></li>
+          <li><p>Tarama au blé noir</p></li>
+          <li><p>Foie gras de canard maison mi-cuit</p></li>
+        </ul>
+        <hr>
+        <ul class="plats">
+          <li><h5>Oursin</h5><p>Oursin d’Augustin, céleri rave, pomme Granny Smith et carottes</p></li>
+          <li><h5>Langoustine</h5><p>Langoustine crue, courge, agrumes et roquette</p></li>
+          <li><h5>Saint-Jacques</h5><p>Saint-Jacques rôties, jus de barbes, oignons roses de Roscoff et pommes pailles</p></li>
+          <li><h5>Raviole de bœuf</h5><p>Raviole de paleron de bœuf, sauce au vin rouge, comté, poire et foie gras mi-cuit</p></li>
+        </ul>
+        <hr>
+        <ul class="plats">
+          <li><h5>Pré-dessert</h5><p>Sorbet cassis, yuzu et kaki</p></li>
+          <li><h5>Mille-feuille</h5><p>Mille-feuille vanille-pécan</p></li>
+        </ul>
+        <dl class="prix accord">
+          <div class="titre-prix">Accord mets et vin, verres de 8&nbsp;cl</div>
+          <div><dt>Trois verres</dt><dd>24&nbsp;€</dd></div>
+          <div><dt>Quatre verres</dt><dd>28&nbsp;€</dd></div>
+        </dl>
+      </article>
+
+      <article class="menu" id="m-soir" role="tabpanel" aria-labelledby="o-soir">
+        <h3>Menu du soir</h3>
+        <dl class="prix">
+          <div><dt>Entrée et plat, ou plat et dessert</dt><dd>32&nbsp;€</dd></div>
+          <div><dt>Entrée, plat et dessert</dt><dd>40&nbsp;€</dd></div>
+        </dl>
+        <h4>Entrées</h4>
+        <ul class="plats">
+          <li><h5>Carpaccio de Saint-Jacques</h5><p>Céleri rave confit, pesto de roquette et vinaigrette à l’orange</p></li>
+          <li><h5>Œuf parfait</h5><p>Mousseline de potimarron, émulsion chèvre et miel des Reines d’Armorique, andouille de Guémené</p></li>
+          <li><h5>Tarama au blé noir</h5><p>Pommes, citron confit et lait ribot</p></li>
+        </ul>
+        <h4>Plats</h4>
+        <ul class="plats">
+          <li><h5>Cotriade</h5><p>Bouillon de légumes et miso, citron confit, dulse et légumes de la Ferme du Gouzoug</p></li>
+          <li><h5>Raviole de bœuf</h5><p>Paleron de bœuf, sauce au vin rouge, poire conférence, marrons grillés et émulsion comté</p></li>
+          <li><h5>Poitrine de cochon breton</h5><p>Sabayon au vin jaune, échalotes confites, vert de roquette, endives caramélisées et pommes pailles</p></li>
+          <li><h5>Gnocchis maison</h5><p>Crémeux d’oignons et ail rose de Lautrec, parmesan, roquette, noix et légumes de la Ferme du Gouzoug</p></li>
+        </ul>
+        <h4>Desserts</h4>
+        <ul class="plats">
+          <li><h5>Mille-feuilles</h5><p>Vanille-pécan</p></li>
+          <li><h5>Pan de muerto</h5><p>Brioche maison à la fleur d’oranger et confit d’orange</p></li>
+        </ul>
+        <dl class="prix"><div><dt>Fromages de l’Escale Fromagère et mesclun</dt><dd>+&nbsp;10&nbsp;€</dd></div></dl>
+      </article>
+
+      <article class="menu" id="m-midi" role="tabpanel" aria-labelledby="o-midi">
+        <h3>Menu du midi</h3>
+        <dl class="prix">
+          <div><dt>Plat</dt><dd>20&nbsp;€</dd></div>
+          <div><dt>Entrée et plat, ou plat et dessert</dt><dd>24&nbsp;€</dd></div>
+          <div><dt>Entrée, plat et dessert</dt><dd>28&nbsp;€</dd></div>
+        </dl>
+        <h4>Entrées</h4>
+        <ul class="plats">
+          <li><h5>Céleri rave</h5><p>Vinaigrette à l’orange, garniture Matignon, roquette et croûtons</p></li>
+          <li><h5>Velouté de barbes de Saint-Jacques</h5><p>Far noir et andouille de Guémené</p></li>
+        </ul>
+        <h4>Plats</h4>
+        <ul class="plats">
+          <li><h5>Filet de lieu jaune</h5><p>Beurre blanc safrané et légumes de la Ferme du Gouzoug</p></li>
+          <li><h5>Suprême de pintade rôtie</h5><p>Crème d’oignons roses de Roscoff et ail rose de Lautrec, légumes de la Ferme du Gouzoug</p></li>
+          <li><h5>Raviole de légumes</h5><p>Légumes de la Ferme du Gouzoug, émulsion chèvre-miel et cacahuètes torréfiées</p></li>
+        </ul>
+        <h4>Desserts</h4>
+        <ul class="plats">
+          <li><h5>Mousse au chocolat</h5></li>
+          <li><h5>Tartelette au citron meringuée</h5></li>
+        </ul>
+        <hr>
+        <h3>Formule unique du midi</h3>
+        <dl class="prix">
+          <div><dt>Plat</dt><dd>16&nbsp;€</dd></div>
+          <div><dt>Entrée et plat, ou plat et dessert</dt><dd>20&nbsp;€</dd></div>
+          <div><dt>Entrée, plat et dessert</dt><dd>24&nbsp;€</dd></div>
+        </dl>
+        <ul class="plats">
+          <li><h5>Velouté de céleri rave</h5><p>Mascarpone et noisettes torréfiées</p></li>
+          <li><h5>Bœuf bourguignon</h5><p>Copeaux de foie gras maison et légumes de la Ferme du Gouzoug</p></li>
+          <li><h5>Pressé de pommes</h5><p>Émulsion au lait ribot</p></li>
+        </ul>
+        <dl class="prix"><div><dt>Fromages de l’Escale Fromagère et mesclun</dt><dd>+&nbsp;10&nbsp;€</dd></div></dl>
+      </article>
+
+      <article class="menu" id="m-tentation" role="tabpanel" aria-labelledby="o-tentation">
+        <h3>Menu Tentation</h3>
+        <p class="formule">Découverte en quatre services, uniquement le soir, pour l’ensemble de la table</p>
+        <p class="prix-seul">60&nbsp;€ <span>par personne</span></p>
+        <h4>Mises en bouche</h4>
+        <ul class="plats">
+          <li><h5>Langoustine</h5><p>Langoustine crue, courge, agrumes et roquette</p></li>
+          <li><h5>Foie gras</h5><p>Foie gras de canard maison mi-cuit et chutney de saison</p></li>
+        </ul>
+        <hr>
+        <ul class="plats">
+          <li><h5>Saint-Jacques</h5><p>Saint-Jacques rôties, jus de barbes et pommes pailles</p></li>
+          <li><h5>Raviole de bœuf</h5><p>Paleron de bœuf, émulsion comté et noisettes torréfiées</p></li>
+        </ul>
+        <hr>
+        <ul class="plats">
+          <li><h5>Pré-dessert</h5><p>Ganache chocolat blanc, clémentine, citron confit et glace pain d’épices maison</p></li>
+          <li><h5>Mille-feuille</h5><p>Mille-feuille vanille-pécan</p></li>
+        </ul>
+        <dl class="prix accord">
+          <div class="titre-prix">Accord mets et vin, verres de 8&nbsp;cl</div>
+          <div><dt>Trois verres</dt><dd>24&nbsp;€</dd></div>
+          <div><dt>Quatre verres</dt><dd>28&nbsp;€</dd></div>
+        </dl>
+      </article>
+
+      <footer class="pied-carte">
+        <p>La carte suit les saisons&nbsp;: les plats et les prix peuvent changer. Appelez-nous pour connaître la carte du jour.</p>
+        <p>Origine viande&nbsp;: France. Pour toute information sur les allergènes, le personnel se tient à votre disposition.</p>
+        <svg class="signature" viewBox="306 188 660 480" aria-hidden="true"><use href="#tm"/></svg>
+      </footer>
+    </div>
+  </section>
+
+  <section id="photos" class="etape" data-t="9 10">
+    <div class="volet pied-mur">
+      <div class="texte">
+        <h2>Dans l’assiette</h2>
+        <p>Cotriade au safran, Saint-Jacques, lieu jaune aux légumes rôtis, rôti de veau, paris-brest&nbsp;: les plats populaires de notre fiche Google.</p>
+        <button type="button" class="bouton clair" id="ouvrir-photos">Voir les photos en grand</button>
+      </div>
+      <ul class="grille" id="grille">
+        <li data-id="p18"><a href="photos/saint-jacques-coquilles.webp" data-l="1400" data-h="998"><img src="photos/saint-jacques-coquilles-cadre.webp" alt="Saint-Jacques gratinées en coquille, petits légumes au centre" width="760" height="542" loading="lazy" decoding="async"></a></li>
+        <li data-id="p21"><a href="photos/poisson-bouillon.webp" data-l="812" data-h="1076"><img src="photos/poisson-bouillon-cadre.webp" alt="Poisson en bouillon, beignet doré et légumes de saison" width="574" height="760" loading="lazy" decoding="async"></a></li>
+        <li data-id="p13"><a href="photos/viande-braisee.webp" data-l="812" data-h="608"><img src="photos/viande-braisee-cadre.webp" alt="Viande braisée, jus corsé et légumes rôtis" width="760" height="569" loading="lazy" decoding="async"></a></li>
+        <li data-id="p10"><a href="photos/veloute.webp" data-l="896" data-h="1192"><img src="photos/veloute-cadre.webp" alt="Velouté mousseux, éclats de noisette et ciboulette" width="571" height="760" loading="lazy" decoding="async"></a></li>
+        <li data-id="p14"><a href="photos/roti-rose.webp" data-l="808" data-h="608"><img src="photos/roti-rose-cadre.webp" alt="Rôti rosé, sauce brune et purée" width="760" height="572" loading="lazy" decoding="async"></a></li>
+        <li data-id="p22"><a href="photos/thon-mi-cuit.webp" data-l="786" data-h="1400"><img src="photos/thon-mi-cuit-cadre.webp" alt="Tranches de thon mi-cuit et condiments" width="426" height="760" loading="lazy" decoding="async"></a></li>
+        <li data-id="p9"><a href="photos/poisson-crumble.webp" data-l="896" data-h="1192"><img src="photos/poisson-crumble-cadre.webp" alt="Poisson blanc, crumble et choux de Bruxelles" width="571" height="760" loading="lazy" decoding="async"></a></li>
+        <li data-id="p15"><a href="photos/meringue-fruits.webp" data-l="812" data-h="812"><img src="photos/meringue-fruits-cadre.webp" alt="Meringue, crème et fruits pochés" width="760" height="760" loading="lazy" decoding="async"></a></li>
+        <li data-id="p23"><a href="photos/boeuf-cocktail.webp" data-l="808" data-h="1080"><img src="photos/boeuf-cocktail-cadre.webp" alt="Bœuf en sauce, jeunes pousses et cocktail" width="569" height="760" loading="lazy" decoding="async"></a></li>
+        <li data-id="p19"><a href="photos/croustillants-sarrasin.webp" data-l="812" data-h="896"><img src="photos/croustillants-sarrasin-cadre.webp" alt="Croustillants au sarrasin et pommes" width="689" height="760" loading="lazy" decoding="async"></a></li>
+        <li data-id="p20"><a href="photos/saint-jacques-cocotte.webp" data-l="1119" data-h="1400"><img src="photos/saint-jacques-cocotte-cadre.webp" alt="Saint-Jacques en coquille et cocotte de légumes" width="607" height="760" loading="lazy" decoding="async"></a></li>
+        <li data-id="p16"><a href="photos/meringue-chantilly.webp" data-l="808" data-h="608"><img src="photos/meringue-chantilly-cadre.webp" alt="Meringue et chantilly, fruits confits" width="760" height="572" loading="lazy" decoding="async"></a></li>
+        <li data-id="p12"><a href="photos/salle-arche.webp" data-l="1400" data-h="1170"><img src="photos/salle-arche-cadre.webp" alt="La salle, vue sous l’arche" width="760" height="635" loading="lazy" decoding="async"></a></li>
+        <li data-id="p8"><a href="photos/salle-verticale.webp" data-l="896" data-h="1192"><img src="photos/salle-verticale-cadre.webp" alt="La salle et ses tables dressées" width="571" height="760" loading="lazy" decoding="async"></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="ambiance" class="etape" data-t="10.6 10.9">
+    <div class="volet pied-mur">
+      <div class="texte">
+        <h2>Et la salle, en vrai</h2>
+        <p>Photographiée sur place, depuis l’arche.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="avis" class="etape" data-t="11.5 12.4">
+    <div class="volet bas">
+      <div class="texte">
+        <h2>4,9 sur 5</h2>
+        <p>249 avis sur Google</p>
+        <figure class="avis">
+          <blockquote><p>«&nbsp;Très belle adresse, pour moi la meilleure de Brest actuellement. Les plats sont succulents, savoureux, faits avec des produits frais. Le pain est un régal à lui tout seul.&nbsp;»</p></blockquote>
+          <figcaption>gwénaëlle HENAFF, décembre 2025</figcaption>
+        </figure>
+        <figure class="avis">
+          <blockquote><p>«&nbsp;Des beaux produits très bien mis en valeur.&nbsp;»</p></blockquote>
+          <figcaption>Morgane, septembre</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="infos" class="etape longue" data-t="14 14">
+    <div class="pratique">
+      <div class="horaires">
+        <h2>Horaires</h2>
+        <div id="semaine" data-fin="2026-12-27">
+          <h3>Semaine du 21 au 27 décembre 2026</h3>
+          <dl class="jours">
+            <div data-jour="2026-12-21" class="ferme"><dt>Lundi 21</dt><dd>Fermé</dd></div>
+            <div data-jour="2026-12-22"><dt>Mardi 22</dt><dd>Ouvert midi et soir</dd></div>
+            <div data-jour="2026-12-23"><dt>Mercredi 23</dt><dd>Ouvert midi et soir</dd></div>
+            <div data-jour="2026-12-24"><dt>Jeudi 24</dt><dd>Uniquement le midi</dd></div>
+            <div data-jour="2026-12-25" class="ferme"><dt>Vendredi 25</dt><dd>Fermé</dd></div>
+            <div data-jour="2026-12-26" class="ferme"><dt>Samedi 26</dt><dd>Fermé</dd></div>
+            <div data-jour="2026-12-27" class="ferme"><dt>Dimanche 27</dt><dd>Fermé</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="horaires">
+        <h3>Horaires habituels</h3>
+        <dl class="jours habituels">
+          <div><dt>Mardi au vendredi</dt><dd>12&nbsp;h – 15&nbsp;h<br>19&nbsp;h – 22&nbsp;h</dd></div>
+          <div><dt>Samedi</dt><dd>19&nbsp;h – 22&nbsp;h</dd></div>
+          <div class="ferme"><dt>Dimanche et lundi</dt><dd>Fermé</dd></div>
+        </dl>
+        <p class="plus">Fêtes et jours fériés&nbsp;: appelez-nous avant de venir.</p>
+      </div>
+      <div class="venir">
+        <h2>Nous trouver</h2>
+        <address>2 rue de l’Observatoire<br>29200 Brest</address>
+        <p>Parking gratuit dans la rue.</p>
+        <a class="bouton clair" href="https://www.google.com/maps/dir/?api=1&amp;destination=La+Tentation+des+Mets%2C+2+Rue+de+l%27Observatoire%2C+29200+Brest" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5s7-6.6 7-12a7 7 0 1 0-14 0c0 5.4 7 12 7 12Z"/><circle cx="12" cy="9.5" r="2.4"/></svg>
+          <span>Itinéraire sur Google Maps</span>
+        </a>
+        <h2>Réserver</h2>
+        <p>Sur place, à emporter ou en livraison. Comptez 20 à 60&nbsp;€ par personne.</p>
+        <a class="bouton grand" data-reserver href="tel:+33298852272">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5h3l1.5 4.2-2 1.6a13 13 0 0 0 5.6 5.6l1.6-2 4.2 1.5v3a2 2 0 0 1-2.2 2A17.3 17.3 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></svg>
+          <span>Réserver / Commander <small>02 98 85 22 72</small></span>
+        </a>
+      </div>
+      <p class="mention">L’abus d’alcool est dangereux pour la santé, à consommer avec modération.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="visionneuse" aria-label="Photos du restaurant">
+  <figure tabindex="-1" autofocus>
+    <img alt="">
+    <figcaption><span class="legende"></span><span class="rang"></span></figcaption>
+  </figure>
+  <button type="button" class="rond avant" aria-label="Photo précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+  <button type="button" class="rond apres" aria-label="Photo suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
+  <button type="button" class="rond fermer" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+</dialog>
+<div class="rideau" aria-hidden="true"></div>
+
+<svg width="0" height="0" class="symboles" aria-hidden="true"><symbol id="tm" overflow="visible"><path d="M838 269C772 244 664 241 566 254C478 266 386 304 338 342C308 366 312 394 334 411C350 424 364 431 376 440 M426 328C408 384 392 420 374 474C354 532 336 578 318 624 M505 381C499 401 490 420 482 436C508 416 536 392 564 381C583 374 588 387 580 404C575 416 571 427 571 438C606 418 640 389 677 374C703 365 712 380 708 406C700 447 709 483 747 486C817 488 886 434 952 388"/></symbol></svg>
+</body>
+</html>
