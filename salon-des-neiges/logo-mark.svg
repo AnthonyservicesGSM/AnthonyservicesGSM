@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 120" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Le Salon des Neiges">
+  <path d="M8 114V48a40 40 0 0 1 80 0v66" stroke="#D3A24C" stroke-width="4"/>
+  <path d="M2 114h92" stroke="#D3A24C" stroke-width="4"/>
+  <g stroke="#F3EAD8" stroke-width="4.4">
+    <path d="M48 46v56"/>
+    <path d="M48 52 36.5 61.5M48 52l11.5 9.5"/>
+    <path d="M48 66 30.5 80M48 66l17.5 14"/>
+    <path d="M48 80 24.5 98.5M48 80l23.5 18.5"/>
+  </g>
+  <g stroke="#D3A24C" stroke-width="3">
+    <path d="M48 20v20M39.3 25l17.4 10M56.7 25 39.3 35"/>
+  </g>
+</svg>

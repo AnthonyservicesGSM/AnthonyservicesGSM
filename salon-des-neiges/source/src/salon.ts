@@ -1,0 +1,495 @@
+/** Assemble le monde, le joueur et les règles du salon. */
+import * as THREE from 'three';
+import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
+import type { UI } from './ui/ui.ts';
+import type { Settings, Store } from './core/store.ts';
+import { CARD_COLORS, SLOTS, makeBackup, readBackup, type Wish, type WishBook } from './core/wishes.ts';
+import { FINALE, finaleAt, parseTarget, seasonDay, seasonProgress, split, type Clock, type FinaleState } from './core/clock.ts';
+import { Assets } from './core/assets.ts';
+import { detect, Governor, PROFILES, type Level } from './core/quality.ts';
+import { Input } from './core/input.ts';
+import { Physics } from './core/physics.ts';
+import { Proximity, type Key } from './core/proximity.ts';
+import { Sound } from './core/audio.ts';
+import { byId, distanceTo, PLAQUE, SALON, SOFA, START, STATION, TABLE, TREE } from './world/layout.ts';
+import { LIGHTS } from './world/lighting-data.ts';
+import { setTaps, shared, SKY_BASE } from './world/shading.ts';
+import { loadHouse, type House } from './world/house.ts';
+import { Outside } from './world/outside.ts';
+import { Fire } from './world/fire.ts';
+import { Countdown } from './world/countdown.ts';
+import { decor, glowTexture, INSTAGRAM } from './world/decor.ts';
+import { familyOfDay, shownOn, slots, Tree } from './tree/tree.ts';
+import { firGeometry } from './tree/foliage.ts';
+import { Train } from './tree/train.ts';
+import { Fireworks } from './tree/fireworks.ts';
+import { Player } from './player/player.ts';
+import { FollowCamera, type Shot } from './player/camera.ts';
+
+const WALK = 1.65, RUN = 3.3;
+const SEAT = { stand: { x: -2.64, z: 1.12 }, sit: { x: -2.38, z: 1.12 } };
+const LEVELS: Record<Level, string> = { leger: 'Léger', moyen: 'Moyen', ultra: 'Ultra' };
+const SHOTS = {
+  intro: { pos: [4.7, 2.15, 4.2], look: [-3.2, 1.75, -1.3], drift: [-0.12, 0, -0.03] },
+  table: { pos: [-2.35, 1.5, 2.55], look: [-3.5, 0.45, 1.15] },
+  clock: { pos: [-2.7, 2.25, 1.0], look: [-5.5, 2.6, 1.0] },
+  tree: { pos: [0.9, 1.75, 1.5], look: [-3.3, 2.25, -2.6], drift: [-0.05, 0.02, -0.05] },
+  bay: { pos: [0.6, 1.7, 2.9], look: [-0.5, 2.95, -5], drift: [0, 0.008, -0.05] },
+} satisfies Record<string, Shot>;
+type Mode = 'free' | 'to-seat' | 'sitting' | 'seated' | 'standing';
+
+export class Salon {
+  onProgress: (p: number) => void = () => {};
+  fps = 0;
+  level: Level;
+  readonly camera = new FollowCamera();
+  mode: Mode = 'free';
+  private scene = new THREE.Scene();
+  private renderer: THREE.WebGLRenderer;
+  private ui: UI; private store: Store; private wishes: WishBook; private clock: Clock;
+  private assets: Assets;
+  private composer!: EffectComposer;
+  private gov = new Governor();
+  private sound = new Sound();
+  private input!: Input;
+  private near = new Proximity();
+  private house!: House; private outside!: Outside; private fire!: Fire; private count!: Countdown;
+  private tree!: Tree; private train!: Train; private works!: Fireworks;
+  physics!: Physics; player!: Player;
+  private key!: THREE.SpotLight; private hearth!: THREE.PointLight;
+  private target = 0;
+  private replay: number | null = null;
+  private lastT = -Infinity;
+  private timer = 0; private walked = 0; private last = 0; private running = false;
+  private cinema: 'off' | 'on' | 'skipped' = 'off';
+  private close = false;
+  private slot: number | null = null;
+  private reading: Wish | null = null;
+
+  constructor(renderer: THREE.WebGLRenderer, ui: UI, store: Store, wishes: WishBook, clock: Clock) {
+    this.renderer = renderer; this.ui = ui; this.store = store; this.wishes = wishes; this.clock = clock;
+    const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    this.auto = detect({ gpu, cores: navigator.hardwareConcurrency || 4, memory: (navigator as { deviceMemory?: number }).deviceMemory ?? 6, touch: matchMedia('(pointer: coarse)').matches, short: Math.min(screen.width, screen.height) });
+    this.level = store.data.quality === 'auto' ? this.auto : store.data.quality;
+    this.target = parseTarget(store.data.target);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.BasicShadowMap;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1.35;
+    renderer.info.autoReset = false;
+    this.assets = new Assets(renderer);
+    this.assets.onProgress = (p) => this.onProgress(p * 0.97);
+  }
+  private auto: Level;
+  unlockSound() { this.sound.unlock(); }
+
+  /* ---------------------------------------------------------- chargement */
+  async load() {
+    const q = PROFILES[this.level], a = this.assets;
+    setTaps(q.taps);
+    const fonts = Promise.all([document.fonts.load('64px Marcellus', '0123456789é'), document.fonts.load('16px Figtree')]).catch(() => []);
+    const [house, hdr, anchors, twig, playerGltf, sweater, wool, physics] = await Promise.all([
+      loadHouse(a), a.hdr('env/interior.hdr'), a.json<{ bulbs: number[][]; candles: number[][] }>('anchors.json'), a.tex('twig_diff'),
+      a.model('player.glb', 4), a.tex('sweater_diff'), a.tex('wool_nor'), a.track(6, () => Physics.create(START)), fonts,
+    ]);
+    this.house = house; this.physics = physics;
+    twig.wrapS = twig.wrapT = THREE.ClampToEdgeWrapping;
+    this.outside = await Outside.load(a, q, twig, firGeometry(150, 12, 0.62));
+    const glow = glowTexture(), scene = this.scene;
+    scene.background = new THREE.Color(0x05080f);
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = pm.fromEquirectangular(hdr).texture;
+    hdr.dispose();
+    this.tree = new Tree(q, twig, glow);
+    this.train = new Train();
+    this.fire = new Fire(anchors);
+    this.count = new Countdown(glow);
+    this.works = new Fireworks(q.sparks, this.outside.flash);
+    this.works.onBurst = (pan) => this.sound.boom(pan);
+    this.player = new Player(playerGltf, sweater, wool);
+    this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, p.x > -4.68 && p.x < -1.18 && p.z > -0.5 && p.z < 2.52); };
+    const extra = decor(twig);
+    scene.add(house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root);
+    this.lights(q.shadow);
+    const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...this.count.group.children as THREE.Mesh[]];
+    this.capture(statics, q.cube, pm);
+    this.compose();
+    this.wishes.onChange(() => this.refreshWishes());
+    this.refreshWishes();
+    this.store.onChange((s) => this.apply(s));
+    this.interactions();
+    this.controls();
+    this.apply(this.store.data);
+    addEventListener('resize', () => this.resize());
+    this.resize();
+    // une première image cachée prépare tous les programmes de la carte graphique
+    this.tree.update(20, finaleAt(-1), 0);
+    this.camera.update(0.016, this.physics.pos, this.physics);
+    this.works.points.visible = true;
+    await this.renderer.compileAsync(scene, this.camera.camera).catch(() => {});
+    this.composer.render(0.016);
+    this.works.points.visible = false;
+    this.onProgress(1);
+    if (q.tex2k) void house.sharpen();
+  }
+  private lights(size: number) {
+    const [k, f] = [LIGHTS.find((l) => l.name === 'key')!, LIGHTS.find((l) => l.name === 'fire')!];
+    const key = this.key = new THREE.SpotLight(new THREE.Color(...k.color), k.power, 0, k.spot!.angle, k.spot!.penumbra, 2);
+    key.position.set(...k.pos); key.target.position.set(...k.spot!.target);
+    key.castShadow = true;
+    key.shadow.mapSize.setScalar(size);
+    key.shadow.camera.near = 0.6; key.shadow.camera.far = 13;
+    key.shadow.bias = -0.0012; key.shadow.normalBias = 0.02; key.shadow.radius = size / 260;
+    this.hearth = new THREE.PointLight(new THREE.Color(...f.color), f.power, 9, 2);
+    this.hearth.position.set(...f.pos);
+    this.scene.add(key, key.target, this.hearth);
+  }
+  /**
+   * Une seule fois : ombres du décor fixe, puis photo à 360° de la pièce
+   * pour les reflets des objets et de la vitre.
+   */
+  private capture(statics: THREE.Object3D[], size: number, pm: THREE.PMREMGenerator) {
+    this.player.root.visible = this.train.group.visible = false;
+    const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cam = new THREE.CubeCamera(0.1, 80, rt);
+    cam.position.set(0, 2.1, 0);
+    this.scene.add(cam);
+    this.outside.glass.visible = false;
+    shared.uStaticOn.value = 0;
+    cam.update(this.renderer, this.scene);
+    const map = this.key.shadow.map!;
+    shared.uStatic.value = map.texture;
+    shared.uStaticOn.value = 1;
+    this.key.shadow.map = null;
+    for (const s of statics) s.castShadow = false;
+    const before = this.scene.environment;
+    this.scene.environment = pm.fromCubemap(rt.texture).texture;
+    before?.dispose();
+    this.outside.setReflection(rt.texture);
+    this.outside.glass.visible = this.player.root.visible = this.train.group.visible = true;
+    this.scene.remove(cam);
+  }
+  private compose() {
+    const q = PROFILES[this.level];
+    this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType, multisampling: q.msaa });
+    const cam = this.camera.camera;
+    this.composer.addPass(new RenderPass(this.scene, cam));
+    this.composer.addPass(new EffectPass(cam,
+      new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.0, luminanceSmoothing: 0.35, intensity: 0.75, radius: 0.72, levels: q.bloomLevels }),
+      new VignetteEffect({ offset: 0.28, darkness: 0.5 }),
+      new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
+  }
+  private resize() {
+    const q = PROFILES[this.level], w = innerWidth, h = innerHeight;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.dpr) * this.gov.scale);
+    this.composer.setSize(w, h);
+    this.camera.resize(w, h);
+  }
+
+  /* ----------------------------------------------------------- réglages */
+  private apply(s: Settings) {
+    this.target = parseTarget(s.target);
+    this.input.sensitivity = s.sensitivity;
+    this.sound.setVolume(s.muted ? 0 : s.volume);
+    this.ui.sound(!s.muted && s.volume > 0);
+    this.train.running = s.train;
+    const want = s.quality === 'auto' ? this.auto : s.quality;
+    if (want !== this.level) this.setLevel(want);
+  }
+  private setLevel(l: Level) {
+    this.level = l;
+    const q = PROFILES[l];
+    this.gov.reset();
+    this.composer.multisampling = q.msaa;
+    setTaps(q.taps);
+    this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; for (const k of Array.isArray(m) ? m : m ? [m] : []) if ((k as THREE.MeshStandardMaterial).isMeshStandardMaterial) k.needsUpdate = true; });
+    if (q.tex2k) void this.house.sharpen();
+    this.resize();
+  }
+  private menu = {
+    settings: () => this.store.data,
+    change: (p: Partial<Settings>) => this.store.set(p),
+    level: () => LEVELS[this.level],
+    persistent: () => this.wishes.persistent,
+    exportData: () => {
+      const b = new Blob([JSON.stringify(makeBackup(this.store.data, this.wishes.list, Date.now()), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b); a.download = `salon-des-neiges-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    },
+    importData: async (f: File) => {
+      const d = readBackup(await f.text());
+      await this.wishes.replaceAll(d.wishes);
+      this.store.set({ ...d.settings, name: d.settings.name || this.store.data.name });
+      this.closeMenu();
+    },
+    clearAll: async () => { await this.wishes.replaceAll([]); this.store.clear(); location.reload(); },
+  };
+  private refreshWishes() {
+    if (!this.tree) return;
+    this.tree.setCards(this.wishes.hung);
+    const c = this.wishes.carried;
+    this.player.carry(c ? new THREE.Color(CARD_COLORS[c.color]) : null);
+  }
+
+  /* ----------------------------------------------------------- commandes */
+  private controls() {
+    const i = this.input = new Input(this.renderer.domElement, { stick: this.ui.stick, knob: this.ui.knob, pads: this.ui.pads });
+    i.onMode = (t) => this.ui.setTouch(t);
+    this.ui.setTouch(i.touch);
+    i.onLook = (x, y) => this.camera.rotate(x, y);
+    i.onKey = (k) => this.press(k);
+    i.onNav = (d) => this.ui.navigate(d);
+    i.onStart = () => this.openSettings();
+    i.onGesture = () => this.sound.unlock();
+    this.ui.onClose = () => { this.near.dismiss(); this.closeMenu(); };
+    document.querySelector('#btn-settings')!.addEventListener('click', () => this.openSettings());
+    document.querySelector('#btn-sound')!.addEventListener('click', () => this.store.set(this.store.data.volume === 0 ? { volume: 0.7, muted: false } : { muted: !this.store.data.muted }));
+    document.querySelector('#mini')!.addEventListener('click', () => this.store.set({ mini: !this.store.data.mini }));
+    document.addEventListener('visibilitychange', () => {
+      this.sound.pause(document.hidden);
+      if (document.hidden) this.stop(); else if (this.started) this.resume();
+    });
+    const cv = this.renderer.domElement;
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.stop(); this.ui.fail('L’affichage 3D s’est interrompu. Rechargez pour revenir au salon.'); });
+  }
+  private openSettings() { if (this.ui.shown === '!settings') this.ui.dismiss(); else { this.closeMenu(); this.ui.settings(this.menu); } }
+  private closeMenu() { this.ui.hide(); this.close = false; }
+  private press(k: Key) {
+    if (this.cinema === 'on' && this.camera.fixed && (k === 'circle' || k === 'cross')) { this.cinema = 'skipped'; return; }
+    if (this.mode === 'seated' && k === 'circle' && !this.ui.busy) { this.stand(); return; }
+    if (this.ui.press(k)) return;
+    this.intro = 0;
+    if (this.close && k === 'circle') { this.close = false; return; }
+    if (k === 'triangle') this.ui.inventory(this.store.data.name, this.wishes.carried, this.wishes.hung);
+  }
+
+  /* -------------------------------------------------------- interactions */
+  private write(w: Wish | null) {
+    this.writing = true;
+    this.ui.editor(w, (text, color) => {
+      this.writing = false;
+      if (w) void this.wishes.edit(w.id, text, color).then(() => this.ui.toast('Vœu enregistré.'));
+      else {
+        void this.wishes.create(text, color, this.clock.now());
+        this.sound.paper();
+        this.ui.toast('La carte est dans vos mains. Accrochez-la au sapin.');
+        this.near.dismiss();
+      }
+    }, () => { this.writing = false; });
+  }
+  private writing = false;
+  private interactions() {
+    const foot = (id: string) => (x: number, z: number) => distanceTo(byId(id), x, z);
+    const at = (x: number, z: number) => () => ({ x, z });
+    const n = this.near;
+    n.add({ id: 'table', name: 'Table basse', distance: foot('table'), target: at(TABLE.x, TABLE.z), panel: () => {
+      const c = this.wishes.carried;
+      if (c) return { key: `table-${c.id}-${c.text}-${c.color}`, title: 'Votre carte', quote: { text: c.text, color: CARD_COLORS[c.color] }, text: 'Accrochez-la au sapin, il reste de la place.', actions: [{ key: 'square', label: 'Modifier', run: () => this.write(c) }] };
+      if (!this.wishes.freeSlots().length) return { key: 'table-full', title: 'Cartes de vœux', text: `Le sapin porte déjà ses ${SLOTS} cartes. Retirez-en une pour en écrire une autre.`, actions: [] };
+      return { key: 'table', title: 'Cartes de vœux', text: 'Une carte, un stylo. Écrivez un vœu et accrochez-le au sapin.', actions: [{ key: 'square', label: 'Écrire un vœu', run: () => this.write(null) }] };
+    } });
+    n.add({ id: 'tree', name: 'Sapin', distance: foot('tree'), target: at(TREE.x, TREE.z), panel: () => this.treePanel() });
+    n.add({ id: 'station', name: 'Train', distance: foot('station'), target: at(STATION.x, STATION.z), panel: () => {
+      const on = this.store.data.train;
+      return { key: `train-${on}-${this.train.blocked}`, title: 'Petit train', text: on && this.train.blocked ? 'Il attend que la voie soit libre.' : on ? 'Il fait le tour du sapin.' : 'Il est à l’arrêt.', actions: [{ key: 'square', label: on ? 'Arrêter le train' : 'Démarrer le train', run: () => { this.store.set({ train: !on }); if (on) this.sound.click(); else this.sound.whistle(); } }] };
+    } });
+    n.add({ id: 'sofa', name: 'Canapé', distance: foot('sofa'), target: at(SOFA.x, SOFA.z), panel: () => {
+      if (this.mode === 'seated') return { key: 'sofa-on', title: 'Au coin du feu', actions: [{ key: 'square', label: 'Se lever', run: () => this.stand() }] };
+      const front = this.physics.pos.x < -2.3;
+      return { key: `sofa-${front}`, title: 'Canapé', text: front ? 'La meilleure place, face au feu.' : 'Passez du côté de la cheminée pour vous asseoir.', actions: front ? [{ key: 'square', label: 'S’asseoir', run: () => this.sit() }] : [] };
+    } });
+    n.add({ id: 'fire', name: 'Cheminée', distance: foot('guard'), target: at(SALON.x0, 1), panel: () => ({
+      key: `fire-${this.close}-${this.over}`, title: 'Cheminée', text: this.over ? 'L’heure est passée. Bonne année !' : `Le compte à rebours vise le ${new Date(this.target).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/^1 /, '1er ')}.`,
+      actions: [{ key: 'square', label: 'Attiser le feu', run: () => { this.fire.stir(); this.sound.paper(); } }, { key: 'triangle', label: this.close ? 'Reculer' : 'Voir de près', run: () => { this.close = !this.close; } }],
+    }) });
+    n.add({ id: 'plaque', name: 'Plaque', distance: (x, z) => Math.hypot(x - PLAQUE.x, Math.max(0, PLAQUE.z - z - 0.05)), target: at(PLAQUE.x, PLAQUE.z), panel: () => ({ key: 'plaque', title: 'Contacter Teddy', text: 'Sur Instagram : @_teddy_flex', actions: [{ key: 'square', label: 'Ouvrir Instagram', run: () => { window.open(INSTAGRAM, '_blank', 'noopener,noreferrer'); } }] }) });
+    n.add({ id: 'bay', name: 'Baie vitrée', distance: (x, z) => Math.hypot(Math.max(0, Math.abs(x) - 4), z - SALON.z0), target: (x) => ({ x, z: SALON.z0 }), panel: () => {
+      const heavy = this.outside.heavy.value > 0.7;
+      return { key: `bay-${heavy}`, title: 'La forêt sous la neige', actions: [{ key: 'square', label: heavy ? 'Calmer la neige' : 'Neiger plus fort', run: () => { this.outside.heavy.value = heavy ? 0.55 : 1; } }] };
+    } });
+  }
+  private treePanel() {
+    const c = this.wishes.carried;
+    if (c) return { key: `tree-hang-${c.id}-${this.slot === null}`, title: 'Accrocher la carte', quote: { text: c.text, color: CARD_COLORS[c.color] }, text: this.slot === null ? 'Plus de place ici : faites le tour du sapin.' : undefined,
+      actions: this.slot === null ? [] : [{ key: 'cross' as Key, label: 'Accrocher ici', run: () => { if (this.slot !== null) void this.wishes.hang(this.slot).then((ok) => { if (ok) { this.sound.hang(); this.ui.toast('Votre vœu est sur le sapin.'); } }); } }] };
+    const w = this.reading;
+    if (w) return { key: `tree-${w.id}-${w.text}-${w.color}`, title: 'Votre vœu', quote: { text: w.text, color: CARD_COLORS[w.color] }, actions: [
+      { key: 'square' as Key, label: 'Modifier', run: () => this.write(w) },
+      { key: 'triangle' as Key, label: 'Retirer', run: () => this.ui.confirm('Retirer ce vœu ?', 'La carte sera décrochée et effacée.', 'Retirer', () => { void this.wishes.remove(w.id); this.sound.paper(); }) }] };
+    const day = seasonDay(this.clock.now(), this.target);
+    if (this.over) return { key: 'tree-over', title: 'Le sapin illuminé', text: 'Toutes les décorations sont là, et l’étoile brille.', actions: [{ key: 'square' as Key, label: 'Revoir le final', run: () => this.startReplay() }] };
+    const f = familyOfDay(day);
+    return { key: `tree-day-${day}`, title: 'Le sapin', text: day === 0 ? 'Les premières décorations arrivent bientôt.' : `${shownOn(day)} décorations déjà posées.${f ? ` En ce moment : ${f.name.toLowerCase()}.` : ''} L’étoile attend minuit.`, actions: [] };
+  }
+  private startReplay() { this.replay = this.clock.now(); this.cinema = 'off'; this.lastT = -1; this.near.dismiss(); this.ui.hide(); }
+  private get over() { return this.clock.now() >= this.target; }
+
+  private sit() {
+    this.near.dismiss(); this.ui.hide();
+    this.mode = 'to-seat'; this.timer = 0;
+  }
+  private stand() {
+    if (this.mode !== 'seated') return;
+    this.ui.hide();
+    this.mode = 'standing'; this.timer = this.player.standUp();
+  }
+
+  /* -------------------------------------------------------------- boucle */
+  private started = false;
+  private intro = 0;
+  start() {
+    this.started = true;
+    this.input.enabled = true;
+    // plan large de la pièce, puis la caméra vient se placer derrière le joueur
+    this.intro = 3.4;
+    this.ui.toast(`Bienvenue, ${this.store.data.name}.`);
+    if (!document.hidden) this.resume();
+  }
+  private resume() { if (this.running) return; this.running = true; this.last = performance.now(); requestAnimationFrame(this.frame); }
+  private stop() { this.running = false; }
+  private frame = (now: number) => {
+    if (!this.running) return;
+    requestAnimationFrame(this.frame);
+    const raw = Math.max(0, (now - this.last) / 1000);
+    this.last = now;
+    const change = this.gov.feed(raw);
+    if (change === 'scale') this.resize();
+    if (change === 'lower') {
+      if (this.store.data.quality === 'auto' && this.level !== 'leger') { this.auto = this.level === 'ultra' ? 'moyen' : 'leger'; this.setLevel(this.auto); } else { this.gov.scale = this.gov.min; this.resize(); }
+    }
+    this.fps = Math.round(this.gov.fps);
+    this.tick(Math.min(raw, 0.1));
+    this.renderer.info.reset();
+    this.composer.render(raw);
+  };
+  /** coût d'une image : appels de dessin et triangles */
+  get cost() { return { ...this.renderer.info.render }; }
+  private speed = 0;
+
+  private tick(dt: number) {
+    const now = this.clock.now(), t = (shared.uTime.value = (performance.now() / 1000) % 3600);
+    this.input.update(dt);
+    this.move(dt);
+    const p = this.physics.pos;
+    // train
+    this.train.update(dt, p);
+    this.physics.setCars(this.train.positions());
+    this.physics.step();
+    // horloge : seule la date compte, jamais un minuteur
+    const s = split(now, this.target), over = now >= this.target;
+    if (this.replay !== null && (now - this.replay) / 1000 > FINALE.end) this.replay = null;
+    const ft = this.replay !== null ? (now - this.replay) / 1000 : (now - this.target) / 1000;
+    const fin = finaleAt(ft), day = seasonDay(now, this.target);
+    this.finale(ft, fin);
+    const year = String(new Date(this.target).getFullYear());
+    this.count.update(dt, s, seasonProgress(now, this.target), over, year, 0.35 + 0.65 * fin.room);
+    this.ui.mini(s, over, this.store.data.mini);
+    this.tree.update(day, fin, t);
+    this.works.active = fin.fireworks;
+    this.works.update(dt);
+    // lumière
+    this.fire.update(dt, t);
+    shared.uRoom.value = fin.room;
+    this.key.intensity = LIGHTS[0].power * fin.room;
+    this.hearth.intensity = LIGHTS[1].power * this.fire.level * (0.45 + 0.55 * fin.room);
+    const fl = this.outside.flash.value;
+    shared.uSky.value.copy(SKY_BASE).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
+    // plans de caméra
+    this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
+    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.intro > 0 ? SHOTS.intro : null;
+    this.camera.setShot(shot);
+    document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
+    this.camera.update(dt, p, this.physics);
+    this.player.root.visible = this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, 1.3, p.z)) > 0.62;
+    this.proximity(dt, t);
+    // sons
+    const cam = this.camera.camera.position, r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.camera.quaternion);
+    const hear = (x: number, z: number, range: number) => { const d = Math.hypot(x - cam.x, z - cam.z); return { near: Math.max(0, 1 - d / range) ** 1.5, pan: d < 0.1 ? 0 : (((x - cam.x) * r.x + (z - cam.z) * r.z) / d) * 0.7 }; };
+    const loco = this.train.positions()[0];
+    this.sound.ambience(dt, { ...hear(-5.5, 1, 9), level: this.fire.level }, { ...hear(loco.x, loco.z, 8), speed: this.train.speed / 0.62 });
+  }
+
+  private finale(ft: number, f: FinaleState) {
+    const cross = (at: number) => this.lastT < at && ft >= at && ft - this.lastT < 5;
+    if (cross(0)) { this.cinema = 'on'; if (this.mode === 'free') this.close = false; if (this.ui.shown && !this.ui.busy) this.ui.hide(); }
+    if (cross(FINALE.dim)) this.sound.midnight();
+    if (cross(FINALE.dim + FINALE.fly)) this.sound.carillon();
+    if (!f.running && this.cinema !== 'off') this.cinema = 'off';
+    const d = new Date(this.target), newYear = d.getMonth() === 0 && d.getDate() === 1;
+    this.ui.title(f.title ? (newYear ? `Bonne année ${d.getFullYear()}` : 'C’est l’heure !') : null, `${this.store.data.name}, que vos vœux se réalisent.`);
+    this.lastT = ft;
+  }
+
+  private move(dt: number) {
+    const p = this.physics.pos, pl = this.player;
+    this.timer -= dt;
+    let pose: 'idle' | 'walk' | 'run' | 'sit' = 'idle', speed = 0;
+    const m = this.input.move, l = Math.hypot(m.x, m.y);
+    const free = this.mode === 'free' && !this.camera.fixed && !this.ui.busy;
+    if (l > 0.05 && this.mode === 'seated' && !this.ui.busy) this.stand();
+    if (l > 0.05 && this.close) this.close = false;
+    if (free && l > 0.05) {
+      const want = (this.input.run ? RUN : WALK) * Math.min(1, l);
+      this.speed += (want - this.speed) * (1 - Math.exp(-dt * 9));
+      const { yaw } = this.camera, dx = m.x * Math.cos(yaw) - m.y * Math.sin(yaw), dz = -m.x * Math.sin(yaw) - m.y * Math.cos(yaw), k = Math.hypot(dx, dz);
+      const done = this.physics.move((dx / k) * this.speed * dt, (dz / k) * this.speed * dt);
+      speed = done / Math.max(dt, 0.001);
+      pl.turn(Math.atan2(dx, dz), dt);
+      // au doigt, la caméra suit doucement les virages
+      if (this.input.touch) this.camera.yaw -= m.x * dt * 0.75;
+      pose = speed < 0.12 ? 'idle' : speed > 2.3 ? 'run' : 'walk';
+      this.walked += done;
+      if (this.walked > 6) this.ui.hideHelp();
+    } else this.speed = 0;
+    if (this.mode === 'to-seat') {
+      const dx = SEAT.stand.x - p.x, dz = SEAT.stand.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.05 && this.timer > -3) { const st = Math.min(d, 1.2 * dt); this.physics.move((dx / d) * st, (dz / d) * st); pl.turn(Math.atan2(dx, dz), dt); pose = 'walk'; speed = 1.2; }
+      else {
+        pl.turn(-Math.PI / 2, dt, 9);
+        if (Math.abs(Math.sin((pl.heading + Math.PI / 2) / 2)) < 0.04) { this.mode = 'sitting'; this.timer = this.length = pl.sitDown(); this.camera.face(Math.PI / 2, 0.16); }
+      }
+    }
+    if (this.mode === 'sitting' || this.mode === 'standing') {
+      const k = Math.min(1, Math.max(0, 1 - this.timer / this.length)), u = this.mode === 'sitting' ? k : 1 - k;
+      this.physics.teleport(SEAT.stand.x + (SEAT.sit.x - SEAT.stand.x) * u, SEAT.stand.z);
+      pl.turn(-Math.PI / 2, dt);
+      pose = this.mode === 'sitting' ? 'sit' : 'idle';
+      if (this.timer <= 0) { if (this.mode === 'sitting') this.mode = 'seated'; else { this.mode = 'free'; this.near.dismiss(); } }
+    }
+    if (this.mode === 'seated') pose = 'sit';
+    pl.setPose(pose, speed);
+    pl.root.position.set(p.x, 0, p.z);
+    pl.update(dt);
+  }
+  private length = 1;
+
+  private proximity(dt: number, t: number) {
+    const p = this.physics.pos, f = this.camera.forward;
+    if ((this.cinema === 'on' || this.intro > 0) && this.camera.fixed) { if (this.ui.shown && !this.ui.busy) this.ui.hide(); this.tree.mark(null, t); return; }
+    // regard : moitié caméra, moitié personnage
+    let fx = f.x + Math.sin(this.player.heading) * 0.8, fz = f.z + Math.cos(this.player.heading) * 0.8;
+    const fl = Math.hypot(fx, fz);
+    if (fl < 0.1) { fx = f.x; fz = f.z; } else { fx /= fl; fz /= fl; }
+    // carte ou emplacement le plus proche, sur le sapin
+    const nearest = (list: { slot: number; w: Wish | null }[], max: number) => {
+      let best: { slot: number; w: Wish | null } | null = null, bd = max;
+      for (const c of list) { const s = slots[c.slot].pos, d = Math.hypot(s.x - p.x, s.z - p.z) + Math.abs(s.y - 1.5) * 0.3; if (d < bd) { bd = d; best = c; } }
+      return best;
+    };
+    const holding = this.wishes.carried !== null;
+    this.slot = holding ? nearest(this.wishes.freeSlots().map((slot) => ({ slot, w: null })), 1.35)?.slot ?? null : null;
+    this.reading = holding ? null : nearest(this.wishes.hung.map((w) => ({ slot: w.slot, w })), 1.15)?.w ?? null;
+    this.tree.mark(this.near.current?.id === 'tree' && !this.ui.busy ? this.slot : null, t);
+
+    if (this.mode === 'seated') { if (!this.ui.busy) this.ui.show(this.seatPanel()); return; }
+    if (this.mode !== 'free') return;
+    const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close);
+    if (this.ui.busy) return;
+    if (c) this.ui.show(c.panel()); else { this.ui.hide(); this.close = false; }
+  }
+  private seatPanel() { return { key: 'seat', title: 'Au coin du feu', actions: [{ key: 'circle' as Key, label: 'Se lever', run: () => this.stand() }] }; }
+}

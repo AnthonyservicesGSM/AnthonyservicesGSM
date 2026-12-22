@@ -1,0 +1,87 @@
+# Le Salon des Neiges
+
+Un salon de Noël en 3D : le feu, le sapin qui se décore chaque jour, vos vœux et le compte à rebours jusqu'au 1er janvier 2027.
+
+**Adresse du site : https://anthonyservicesgsm.github.io/AnthonyservicesGSM/salon-des-neiges/**
+
+## Se déplacer
+
+| | Téléphone | Ordinateur | Manette |
+|---|---|---|---|
+| Marcher | rond en bas à gauche | ZQSD, WASD ou flèches | stick gauche |
+| Regarder | glisser le doigt | glisser la souris | stick droit |
+| Utiliser (Carré) | Carré | E | Carré / X |
+| Valider, fermer (Croix) | Croix | Espace | Croix / A |
+| Annuler (Rond), courir si maintenu | Rond | Échap, Maj pour courir | Rond / B |
+| Mes vœux (Triangle) | Triangle | I | Triangle / Y |
+
+Approchez-vous d'un objet : son panneau s'ouvre tout seul. Il se ferme avec la croix, ou quand vous vous éloignez.
+
+## Voir le final sans attendre minuit
+
+Ajoutez `?test=1` à la fin de l'adresse :
+https://anthonyservicesgsm.github.io/AnthonyservicesGSM/salon-des-neiges/?test=1
+
+Un petit panneau apparaît. « −15 s » vous place 15 secondes avant minuit ; « Vraie heure » revient à la normale. Les vœux écrits pendant le test sont conservés.
+
+## Où sont gardés les vœux
+
+Dans le navigateur de chaque visiteur, sur son propre appareil. Personne d'autre ne les voit, vous non plus. Pour les déplacer vers un autre appareil : Réglages, Mémoire, Exporter, puis Importer sur l'autre appareil.
+
+## Modifier le site (débutant)
+
+1. Installez [Node.js](https://nodejs.org) version 22.18 ou plus récente, et [Git](https://git-scm.com).
+2. Ouvrez un terminal et copiez ces lignes :
+
+   ```bash
+   git clone https://github.com/AnthonyservicesGSM/AnthonyservicesGSM.git
+   cd AnthonyservicesGSM/salon-des-neiges/source
+   npm install
+   npm run dev
+   ```
+
+3. Ouvrez http://localhost:5173 : la page se met à jour quand vous modifiez un fichier de `src/`.
+
+## Publier une modification
+
+GitHub Pages publie directement ce qui est sur la branche `main`. Il faut donc construire le site avant de l'envoyer :
+
+```bash
+npm test
+npm run build
+cd ../..
+git add salon-des-neiges
+git commit -m "Mise à jour du salon"
+git push
+```
+
+Le site change une à deux minutes plus tard. Si l'ancienne version reste affichée, rechargez la page.
+
+## Les fichiers
+
+```text
+salon-des-neiges/
+  index.html, app/         le site construit (ne pas modifier à la main)
+  media/                   objets 3D, textures, lumière
+  CREDITS.md               liste des ressources et licences
+  source/
+    src/main.ts            démarrage
+    src/salon.ts           assemble tout, règles du salon et final
+    src/world/             monde : plan, maison, feu, baie, compte à rebours, décor
+    src/player/            joueur et caméra
+    src/tree/              sapin, train, feux d'artifice
+    src/core/              horloge, vœux, mémoire, commandes, collisions, qualité, sons
+    src/ui/                panneaux, réglages, mode test
+    src/styles/main.css    apparence
+    tests/                 vérifications automatiques
+    tools/                 fabrication des fichiers de media/
+    docs/plan.svg          plan vu de dessus
+```
+
+Pour déplacer un meuble, tout part de `src/world/layout.ts` : les collisions et les panneaux suivent. L'objet 3D et la lumière, eux, sont déjà calculés dans `media/`. Il faut les refaire avec `npm run assets:sources` (environ 700 Mo) puis `npm run assets:house` (environ 10 minutes).
+
+## Pour les parties 2 et 3
+
+- Nouvel objet utilisable : un appel à `near.add({ id, name, distance, target, panel })` dans `src/salon.ts`.
+- Nouveau personnage : une classe qui respecte l'interface `Avatar` de `src/player/player.ts`.
+- Emplacements déjà réservés dans `src/world/layout.ts` : panier et litière du chat, piano et banc.
