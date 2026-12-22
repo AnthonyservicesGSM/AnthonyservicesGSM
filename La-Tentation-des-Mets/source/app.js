@@ -1,5 +1,5 @@
 // La Tentation des Mets : la page défile, la caméra avance dans le restaurant.
-import { LIBRE, creerParcours, lisse, mix, vertical } from './parcours.js';
+import { HAUT_DU_MUR, LIBRE, creerParcours, lisse, mix, vertical } from './parcours.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const racine = document.documentElement, calme = matchMedia('(prefers-reduced-motion: reduce)');
@@ -76,10 +76,13 @@ function mesurer() {
   cadrer(); if (ici) { const y = () => scrollTo(0, retrouver(ici)); y(); clearTimeout(reprise); reprise = setTimeout(y, 350); }   // deux fois : certains navigateurs déplacent la page après la rotation
   suivre();
 }
-/** Sur un écran court, le texte prend plus de place : la scène remonte d'autant, pour rester visible au-dessus de lui. */
+/** Sur un écran court, le texte prend plus de place : la scène remonte d'autant, pour rester visible au-dessus de lui. Téléphone couché : le mur de photos descend sous la barre du menu. */
 function cadrer() {
   const H = vue.clientHeight, v = vertical(vue.clientWidth / H), barre = $('.marque').offsetTop + $('.marque').offsetHeight; cadrage = [2.2, 3, 8.2, 13].map((t) => [t, 0]);   // passages de porte : sans texte
-  for (const { s, a, b, texte, volet } of plan) { const n = texte ? v * Math.min(.3, Math.max(0, 1 - (barre + parseFloat(volet.style.getPropertyValue('--t'))) / H - LIBRE[s.id])) : 0; cadrage.push([a, n], [b, n]); }
+  for (const { s, a, b, texte, volet } of plan) {
+    let n = texte ? v * Math.min(.3, Math.max(0, 1 - (barre + parseFloat(volet.style.getPropertyValue('--t'))) / H - LIBRE[s.id])) : 0;
+    if (s.id === 'photos') n += (1 - v) * Math.min(0, 1 - 2 * barre / H - HAUT_DU_MUR); cadrage.push([a, n], [b, n]);
+  }
   cadrage.sort((x, y) => x[0] - y[0]);
 }
 function remontee(t) {

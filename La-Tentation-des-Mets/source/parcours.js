@@ -32,6 +32,8 @@ const CLES = [
 // Milieu de l'espace libre au-dessus de chaque texte (0 : centre de l'image, 1 : haut) sur le téléphone qui a servi à régler les vues, 390 x 844.
 // Plus haut pour les photos : une rangée de cadres entière vaut mieux que deux coupées.
 export const LIBRE = { accueil: .383, facade: .299, bar: .256, salle: .4, photos: .42, ambiance: .159, avis: .503 };
+// Haut du mur de photos sur écran large, dans la même unité, avec un peu d'air : la barre du menu ne doit pas le recouvrir
+export const HAUT_DU_MUR = .78;
 
 const lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, k) => a + (b - a) * k;

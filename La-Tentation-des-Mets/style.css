@@ -269,6 +269,7 @@ html:not(.en3d):not(.haut) .barre { background: rgba(13, 21, 48, .97); }
     .citation blockquote p { font-size: 1.25rem; } .citation figcaption, figcaption { margin-top: .4rem; }
     .avis { margin-top: .5rem; } .avis blockquote p { font-size: 1rem; }
   }
+  @media (max-height: 19rem) { .en3d .pied-mur .texte { display: flex; justify-content: center; align-items: center; gap: 1.4rem; } .en3d .pied-mur .texte .bouton { margin-top: 0; } }   /* titre et bouton sur une ligne : le mur de photos reste dégagé */
   @media (max-height: 17rem) { h1 { font-size: 2.2rem; } .lieu { display: none; } }
 }
 @media (prefers-reduced-motion: reduce) {
