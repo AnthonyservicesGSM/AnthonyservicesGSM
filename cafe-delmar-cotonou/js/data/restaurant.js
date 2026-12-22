@@ -39,9 +39,10 @@ export const RESTAURANT = Object.freeze({
 });
 
 export function buildWhatsAppLink(message) {
-  const base = `https://wa.me/${RESTAURANT.whatsappNumber}`;
+  // Lien direct vers l'application WhatsApp installée (pas de page web wa.me qui propose de télécharger l'app)
+  const base = `whatsapp://send?phone=${RESTAURANT.whatsappNumber}`;
   const text = (message || '').trim();
-  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+  return text ? `${base}&text=${encodeURIComponent(text)}` : base;
 }
 
 export const DEFAULT_RESERVATION_MESSAGE =

@@ -45,7 +45,7 @@ export function featuredDishesHtml(srcFor) {
           <p class="dish-desc">${esc(f.description)}</p>
           <div class="dish-actions">
             <button type="button" class="btn btn-teal btn-sm add-btn-cta" data-add-id="${esc(f.id)}" data-add-name="${esc(f.name)}" data-add-price="${f.price}">+ Ajouter</button>
-            <a class="btn btn-wa btn-sm" href="${waHref}" target="_blank" rel="noopener">Commander</a>
+            <a class="btn btn-wa btn-sm" href="${waHref}" rel="noopener">Commander</a>
           </div>
         </div>
       </article>`;
