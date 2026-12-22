@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { test } from 'node:test';
+import { Clock, FINALE, finaleAt, parseTarget, seasonDay, seasonProgress, seasonStart, split, toLocalInput, DEFAULT_TARGET } from '../src/core/clock.ts';
+import { cleanName, sanitizeSettings } from '../src/core/store.ts';
+import { cleanText, makeBackup, readBackup, sanitizeWishes, SLOTS, WISH_MAX } from '../src/core/wishes.ts';
+import { CLOSE_AT, OPEN_AT, Proximity, type Interactable } from '../src/core/proximity.ts';
+import { detect, Governor } from '../src/core/quality.ts';
+
+import { distanceTo, FOOTPRINTS, TREE } from '../src/world/layout.ts';
+import { FAMILIES, shownOn, slots } from '../src/tree/tree.ts';
+import { HAS_2K, MATERIALS } from '../src/world/materials-data.ts';
+import { checkPlan } from '../tools/plan-check.ts';
+
+const T = parseTarget(DEFAULT_TARGET);
+
+test('la cible est minuit heure locale, le 1er janvier 2027', () => {
+  const d = new Date(T);
+  assert.deepEqual([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()], [2027, 0, 1, 0, 0, 0]);
+  assert.equal(toLocalInput(T), DEFAULT_TARGET);
+  assert.ok(Number.isNaN(parseTarget('2027-02-31T00:00')));
+  assert.ok(Number.isNaN(parseTarget('demain')));
+});
+test('le temps restant est exact et tombe à zéro à l’heure dite', () => {
+  assert.deepEqual(split(T - 1, T), { total: 1, days: 0, hours: 0, minutes: 0, seconds: 1 });
+  assert.equal(split(T, T).total, 0);
+  assert.equal(split(T + 5000, T).total, 0);
+  const s = split(T - ((9 * 24 + 3) * 3600 + 7 * 60 + 5) * 1000, T);
+  assert.deepEqual([s.days, s.hours, s.minutes, s.seconds], [9, 3, 7, 5]);
+});
+test('après une mise en veille, le compte repart de l’heure réelle', () => {
+  const c = new Clock();
+  c.jumpTo(T - 3_600_000);
+  assert.ok(Math.abs(split(c.now(), T).total - 3600) <= 1);
+  c.jumpTo(T - 60_000); // 59 minutes de veille : aucun compteur à rattraper
+  assert.ok(Math.abs(split(c.now(), T).total - 60) <= 1);
+});
+test('l’anneau part du 1er décembre et se ferme à la cible', () => {
+  const s = new Date(seasonStart(T));
+  assert.deepEqual([s.getFullYear(), s.getMonth(), s.getDate(), s.getHours()], [2026, 11, 1, 0]);
+  assert.equal(seasonProgress(s.getTime(), T), 0);
+  assert.equal(seasonProgress(T, T), 1);
+  assert.equal(seasonProgress(T + 1e9, T), 1);
+  assert.equal(seasonDay(s.getTime() - 1, T), 0);
+  assert.equal(seasonDay(s.getTime(), T), 1);
+  assert.equal(seasonDay(new Date(2026, 11, 22, 15).getTime(), T), 22);
+  assert.equal(seasonDay(T - 1, T), 31);
+  assert.equal(seasonDay(T, T), 32);
+});
+test('le final suit son déroulé', () => {
+  assert.equal(finaleAt(-1).star, 0);
+  assert.ok(finaleAt(-1).lights <= 0.5, 'jamais tout allumé avant minuit');
+  assert.ok(finaleAt(FINALE.dim).room < 0.2, 'la lumière baisse en 2 s');
+  assert.equal(finaleAt(FINALE.dim).fly, 0);
+  assert.equal(finaleAt(FINALE.dim + FINALE.fly).fly, 1);
+  assert.equal(finaleAt(FINALE.dim + FINALE.fly - 0.01).star, 0);
+  assert.ok(finaleAt(12).star > 0.9 && finaleAt(12).fireworks && finaleAt(12).title);
+  const end = finaleAt(1e6);
+  assert.deepEqual([end.room, end.star, end.lights, end.fireworks, end.running], [1, 1, 1, false, false]);
+});
+test('prénom et vœux : longueurs et données abîmées', () => {
+  assert.equal(cleanName('  Jean   Paul  '), 'Jean Paul');
+  assert.equal([...cleanName('🎄'.repeat(30))].length, 16);
+  assert.equal([...cleanText('é'.repeat(300))].length, WISH_MAX);
+  const s = sanitizeSettings({ volume: 9, sensitivity: 'x', target: 'n’importe', quality: 'max', name: 12 });
+  assert.deepEqual([s.volume, s.sensitivity, s.target, s.quality, s.name], [1, 1, DEFAULT_TARGET, 'auto', '']);
+  const w = sanitizeWishes([{ id: 'a', text: 'un', slot: 3, color: 1, at: 1 }, { id: 'b', text: 'deux', slot: 3 }, { text: 'hors', slot: SLOTS }, { id: 'a', text: 'trois', slot: 4, color: 99 }, null, { text: '  ', slot: 5 }]);
+  assert.deepEqual(w.map((k) => [k.id, k.slot, k.color]), [['a', 3, 1], ['a_', 4, 0]]);
+});
+test('sauvegarde : aller-retour et refus clairs', () => {
+  const wishes = [{ id: 'a', text: 'Santé', slot: 0, color: 2, at: 5 }], settings = sanitizeSettings({ name: 'Teddy', volume: 0.3 });
+  assert.deepEqual(readBackup(JSON.stringify(makeBackup(settings, wishes, T))), { settings, wishes });
+  assert.throws(() => readBackup('bonjour'), /lisible/);
+  assert.throws(() => readBackup('{"app":"autre"}'), /ne vient pas/);
+  assert.throws(() => readBackup('{"app":"salon-des-neiges","version":99}'), /plus récente/);
+});
+test('panneaux : ouverture, fermeture, silence après la croix, un seul à la fois', () => {
+  const item = (id: string, x: number): Interactable => ({ id, name: id, distance: (px, pz) => Math.hypot(px - x, pz), target: () => ({ x, z: 0 }), panel: () => ({ key: id, title: id, actions: [] }) });
+  const p = new Proximity();
+  p.add(item('a', 0));
+  const at = (x: number, fx: number, dt = 0.1) => p.update(dt, x, 0, fx, 0)?.id ?? null;
+  assert.equal(at(OPEN_AT + 0.05, -1), null, 'trop loin');
+  assert.equal(at(1, 1), null, 'on lui tourne le dos');
+  assert.equal(at(1, -1), 'a');
+  assert.equal(at(CLOSE_AT - 0.05, -1), 'a', 'reste ouvert entre 1,2 et 1,7 m');
+  assert.equal(at(CLOSE_AT + 0.05, -1), null);
+  assert.equal(at(1, -1), 'a');
+  p.dismiss();
+  assert.equal(at(1, -1), null, 'fermé par la croix');
+  assert.equal(at(1.5, -1), null);
+  assert.equal(at(1, -1), null, 'pas assez éloigné pour rouvrir');
+  at(CLOSE_AT + 0.1, -1);
+  assert.equal(at(1, -1), 'a', 'rouvre après s’être éloigné');
+  p.add(item('b', 1.6));
+  assert.equal(at(0.8, 1), 'a', 'pas de clignotement immédiat');
+  for (let i = 0; i < 5; i++) at(0.8, 1);
+  assert.equal(p.current?.id, 'b', 'puis passe à l’objet regardé');
+});
+test('résolution dynamique : baisse, remonte, change de niveau', () => {
+  const run = (g: Governor, fps: number, s: number) => { const out: string[] = []; for (let i = 0; i < fps * s; i++) { const r = g.feed(1 / fps); if (r) out.push(r); } return out; };
+  const g = new Governor();
+  assert.deepEqual(run(g, 60, 10), []);
+  assert.ok(run(g, 40, 6).includes('scale') && g.scale < 1);
+  const low = g.scale;
+  run(g, 60, 40);
+  assert.ok(g.scale > low);
+  assert.ok(run(new Governor(), 20, 40).includes('lower'));
+});
+test('choix automatique du niveau', () => {
+  const d = (gpu: string, o = {}) => detect({ gpu, cores: 8, memory: 8, touch: true, short: 390, ...o });
+  assert.equal(d('Apple GPU'), 'moyen');
+  assert.equal(d('Adreno (TM) 610'), 'leger');
+  assert.equal(d('Adreno (TM) 740'), 'moyen');
+  assert.equal(d('Mali-G52'), 'leger');
+  assert.equal(d('NVIDIA GeForce RTX 3060', { touch: false }), 'ultra');
+  assert.equal(d('Google SwiftShader', { touch: false }), 'leger');
+});
+test('plan : aucun chevauchement, passages d’au moins 0,70 m', () => {
+  const r = checkPlan();
+  assert.deepEqual([r.overlaps, r.outside], [[], []]);
+  assert.deepEqual([...r.reachable].filter(([, ok]) => !ok), []);
+});
+test('sapin : chaque emplacement de carte est accessible, décorations du 1er au 31', () => {
+  const solid = FOOTPRINTS.filter((f) => f.solid);
+  slots.forEach((s, i) => {
+    let ok = false;
+    for (let a = 0; a < 6.28 && !ok; a += 0.05) for (const r of [1.52, 1.7, 1.9]) {
+      const x = TREE.x + Math.cos(a) * r, z = TREE.z + Math.sin(a) * r;
+      if (x < -5.69 || z < -4.65 || solid.some((f) => distanceTo(f, x, z) < 0.3)) continue;
+      if (Math.hypot(s.pos.x - x, s.pos.z - z) < 1.15) ok = true;
+    }
+    assert.ok(ok, `emplacement ${i}`);
+  });
+  const all = FAMILIES.reduce((n, f) => n + f.count, 0);
+  assert.equal(shownOn(0), 0);
+  for (let d = 1; d <= 31; d++) assert.ok(shownOn(d) > shownOn(d - 1), `jour ${d} : au moins une nouvelle décoration`);
+  assert.equal(shownOn(31), all);
+});
+test('fichiers : chaque texture utilisée existe', () => {
+  const at = (p: string) => existsSync(new URL(`../../media/${p}`, import.meta.url));
+  for (const f of ['house.glb', 'player.glb', 'light.webp', 'anchors.json', 'env/interior.hdr', 'env/night.webp', 'basis/basis_transcoder.wasm', 'tex/1k/twig_diff.ktx2', 'tex/1k/sweater_diff.ktx2', 'tex/1k/snow_diff.ktx2', 'tex/1k/snow_nor.ktx2']) assert.ok(at(f), f);
+  for (const [k, m] of Object.entries(MATERIALS)) for (const kind of m.maps ?? []) assert.ok(at(`tex/1k/${m.tex}_${kind}.ktx2`), `${k} ${kind}`);
+  for (const t of HAS_2K) assert.ok(at(`tex/2k/${t.endsWith('_diff') ? t : `${t}_diff`}.ktx2`), t);
+});
+

@@ -1,0 +1,112 @@
+/**
+ * Éclairage : lumière indirecte précalculée + projecteur et feu en direct.
+ * Tous les matériaux de la pièce passent par patch().
+ */
+import * as THREE from 'three';
+import { BAKE_MAX, LIGHTS } from './lighting-data.ts';
+import { SALON } from './layout.ts';
+
+/** Réglages partagés par tous les matériaux. */
+export const shared = {
+  uRoom: { value: 1 },
+  uSky: { value: new THREE.Color(0.1, 0.16, 0.3) },
+  uLightTex: { value: null as THREE.Texture | null },
+  uStatic: { value: null as THREE.Texture | null },
+  uStaticOn: { value: 0 },
+  uTime: { value: 0 },
+};
+export const SKY_BASE = new THREE.Color(0.1, 0.16, 0.3);
+export type Probe = { up: { value: THREE.Color }; down: { value: THREE.Color } };
+export const makeProbe = (): Probe => ({ up: { value: new THREE.Color() }, down: { value: new THREE.Color() } });
+
+/** Lumière ambiante en un point, pour les objets mobiles et le sapin. */
+export function probeAt(p: { x: number; y: number; z: number }, out: Probe) {
+  const up = [0.34, 0.24, 0.16], dn = [0.42, 0.27, 0.16];
+  const inKitchen = p.x > SALON.x1 + 0.1;
+  for (const l of LIGHTS) {
+    if (l.live || (l.pos[0] > SALON.x1) !== inKitchen) continue;
+    const dx = l.pos[0] - p.x, dy = l.pos[1] - p.y, dz = l.pos[2] - p.z;
+    const r2 = dx * dx + dy * dy + dz * dz + l.radius * l.radius + 0.25;
+    const e = l.power / r2, k = dy / Math.sqrt(r2);
+    const u = e * (0.32 + 0.5 * Math.max(0, k)), d = e * (0.14 + 0.4 * Math.max(0, -k));
+    for (let i = 0; i < 3; i++) { up[i] += u * l.color[i]; dn[i] += d * l.color[i]; }
+  }
+  out.up.value.setRGB(up[0], up[1], up[2]);
+  out.down.value.setRGB(dn[0], dn[1], dn[2]);
+}
+
+const FRAG_HEAD = /* glsl */ `
+uniform float uRoom; uniform vec3 uSky; uniform float uStaticOn;
+uniform sampler2D uStatic;
+#if defined( USE_SHADOWMAP ) && NUM_SPOT_LIGHT_SHADOWS > 0
+float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
+float softShadow( sampler2D map, vec2 size, float bias, float radius, vec4 coord ) {
+  vec3 c = coord.xyz / coord.w;
+  c.z += bias;
+  if ( c.x < 0. || c.x > 1. || c.y < 0. || c.y > 1. || c.z > 1. ) return 1.;
+  float a = ign( gl_FragCoord.xy ) * 6.2831853, s = 0.;
+  for ( int i = 0; i < TAPS; i ++ ) {
+    float r = sqrt( ( float( i ) + .5 ) / float( TAPS ) ) * radius, t = float( i ) * 2.3999632 + a;
+    s += step( c.z, unpackRGBAToDepth( texture2D( map, c.xy + vec2( cos( t ), sin( t ) ) * r / size ) ) );
+  }
+  return s / float( TAPS );
+}
+#endif
+`;
+const SHADOW_CALL = 'getShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowIntensity, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] )';
+const AMBIENT = 'vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );';
+
+export type Mode = 'vertex' | 'map' | Probe;
+let TAPS = 6;
+export const setTaps = (n: number) => { TAPS = n; };
+
+export type PatchOptions = {
+  vcolor?: boolean;
+  /** GLSL ajouté dans le vertex shader après <begin_vertex> (variable : transformed) */
+  move?: string;
+  /** GLSL ajouté après <map_fragment> (variable : diffuseColor) */
+  tint?: string;
+  /** déclarations communes */
+  head?: string;
+  headVertex?: string;
+  uniforms?: Record<string, THREE.IUniform>;
+  /** lumière traversant le feuillage */
+  translucent?: number;
+};
+export function patch<T extends THREE.MeshStandardMaterial>(mat: T, mode: Mode, o: PatchOptions = {}): T {
+  const kind = typeof mode === 'string' ? mode : 'probe';
+  mat.onBeforeCompile = (s) => {
+    if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return;
+    Object.assign(s.uniforms, shared, o.uniforms ?? {});
+    if (typeof mode !== 'string') Object.assign(s.uniforms, { uUp: mode.up, uDown: mode.down });
+    const vary = { vertex: 'centroid varying vec4 vLit;', map: 'centroid varying vec2 vLm;', probe: '' }[kind] + (o.vcolor ? 'centroid varying vec3 vTint;' : '');
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uTime;\n${vary}\n${{ vertex: 'attribute vec4 _light;', map: 'attribute vec2 uv1;', probe: '' }[kind]}\n${o.vcolor ? 'attribute vec4 _tint;' : ''}\n${o.headVertex ?? ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${{ vertex: 'vLit = _light;', map: 'vLm = uv1;', probe: '' }[kind]}\n${o.vcolor ? 'vTint = _tint.rgb;' : ''}\n${o.move ?? ''}`);
+    const baked = {
+      vertex: `vec4 lit = clamp( vLit, 0., 1. ); lit *= lit; vec3 baked = lit.rgb * ${BAKE_MAX.toFixed(1)} * uRoom + lit.a * PI * uSky;`,
+      map: `vec3 lm = texture2D( uLightTex, vec2( vLm.x, vLm.y * .5 ) ).rgb; float lw = texture2D( uLightTex, vec2( vLm.x, vLm.y * .5 + .5 ) ).g;
+        vec3 baked = lm * lm * ${BAKE_MAX.toFixed(1)} * uRoom + lw * lw * PI * uSky;`,
+      probe: `vec3 wn = inverseTransformDirection( normal, viewMatrix );
+        vec3 baked = mix( uDown, uUp, wn.y * .5 + .5 ) * uRoom + uSky * .5 * saturate( .4 - wn.z * .6 );`,
+    }[kind];
+    const lights = THREE.ShaderChunk.lights_fragment_begin
+      .replace(SHADOW_CALL, 'softShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] ) * ( uStaticOn > .5 ? softShadow( uStatic, spotLightShadow.shadowMapSize, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] ) : 1. )')
+      .replace(AMBIENT, `${AMBIENT}\n${baked}\nirradiance += baked;`);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\n#define TAPS ${TAPS}\nuniform float uTime;\n${vary}\n${kind === 'map' ? 'uniform sampler2D uLightTex;' : ''}${kind === 'probe' ? 'uniform vec3 uUp; uniform vec3 uDown;' : ''}\n${o.head ?? ''}`)
+      .replace('void main() {', `${FRAG_HEAD}\nvoid main() {`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${o.vcolor ? 'diffuseColor.rgb *= vTint * vTint;' : ''}\n${o.tint ?? ''}`)
+      .replace('#include <lights_fragment_begin>', lights)
+      // garde-fou : un point aberrant deviendrait une grosse tache avec le halo
+      .replace('#include <opaque_fragment>', 'if ( ! ( dot( outgoingLight, vec3( 1. ) ) < 1e4 ) ) outgoingLight = vec3( 0. );\noutgoingLight = min( outgoingLight, vec3( 9. ) );\n#include <opaque_fragment>')
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        iblIrradiance = vec3( 0. );
+        radiance *= clamp( dot( baked, vec3( .3, .59, .11 ) ) * .55 + .1, 0., 1. ) * mix( .12, 1., uRoom );
+        ${o.translucent ? `reflectedLight.directDiffuse += diffuseColor.rgb * ${o.translucent.toFixed(2)} * baked;` : ''}`);
+  };
+  mat.customProgramCacheKey = () => `${kind}|${TAPS}|${o.vcolor ?? 0}|${o.move ?? ''}|${o.tint ?? ''}|${o.head ?? ''}|${o.translucent ?? 0}`;
+  return mat;
+}
+/** Matériau simple pour un objet mobile éclairé par une sonde. */
+export const probeMat = (p: THREE.MeshStandardMaterialParameters, probe: Probe, o: PatchOptions = {}) => patch(new THREE.MeshStandardMaterial(p), probe, o);

@@ -1,0 +1,90 @@
+/** Sons fabriqués par le navigateur : aucun fichier à télécharger. */
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private noise!: AudioBuffer;
+  private fireGain!: GainNode;
+  private trainGain!: GainNode;
+  private trainPan!: StereoPannerNode;
+  private volume = 0.7;
+  private crackle = 0;
+  private chuff = 0;
+
+  /** À appeler au premier geste : les navigateurs interdisent le son avant. */
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) void this.ctx.resume(); return; }
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const c = this.ctx = new AC();
+    const comp = c.createDynamicsCompressor(); comp.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = this.volume; this.master.connect(comp);
+    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const loop = (type: BiquadFilterType, f: number, q: number) => {
+      const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true;
+      const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q;
+      const g = c.createGain(); g.gain.value = 0;
+      s.connect(b).connect(g); s.start();
+      return g;
+    };
+    this.fireGain = loop('lowpass', 240, 0.4); this.fireGain.connect(this.master);
+    this.trainGain = loop('bandpass', 900, 0.8);
+    this.trainPan = c.createStereoPanner(); this.trainGain.connect(this.trainPan).connect(this.master);
+  }
+  setVolume(v: number) { this.volume = v; if (this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08); }
+  pause(p: boolean) { if (this.ctx) void (p ? this.ctx.suspend() : this.ctx.resume()); }
+
+  private burst(o: { f: number; q?: number; type?: BiquadFilterType; gain: number; dur: number; pan?: number; at?: number; to?: number }) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || this.volume === 0) return;
+    const t = c.currentTime + (o.at ?? 0), s = c.createBufferSource();
+    s.buffer = this.noise;
+    const b = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner();
+    b.type = o.type ?? 'bandpass'; b.frequency.setValueAtTime(o.f, t); b.Q.value = o.q ?? 1;
+    if (o.to) b.frequency.exponentialRampToValueAtTime(o.to, t + o.dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.gain, t + Math.min(0.006, o.dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+    p.pan.value = Math.max(-1, Math.min(1, o.pan ?? 0));
+    s.connect(b).connect(g).connect(p).connect(this.master);
+    s.start(t, Math.random() * 1.2, o.dur + 0.05);
+  }
+  private tone(f: number, gain: number, dur: number, at = 0, type: OscillatorType = 'sine') {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  /** near : 0 (loin) à 1 (contre l'objet) ; pan : -1 à 1 */
+  ambience(dt: number, fire: { near: number; pan: number; level: number }, train: { near: number; pan: number; speed: number }) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    this.fireGain.gain.setTargetAtTime(0.05 + fire.near * 0.3 * fire.level, c.currentTime, 0.12);
+    this.crackle -= dt * fire.level;
+    if (this.crackle <= 0) {
+      this.crackle = 0.04 + Math.random() ** 2 * 0.55;
+      this.burst({ f: 1200 + Math.random() * 3800, q: 2.5, gain: (0.02 + fire.near * 0.16) * (0.3 + Math.random()), dur: 0.02 + Math.random() * 0.05, pan: fire.pan });
+    }
+    this.trainPan.pan.setTargetAtTime(train.pan, c.currentTime, 0.1);
+    this.trainGain.gain.setTargetAtTime(train.near * train.speed * 0.035, c.currentTime, 0.1);
+    this.chuff -= dt * train.speed;
+    if (this.chuff <= 0 && train.speed > 0.05) { this.chuff = 0.19; this.burst({ f: 620, to: 300, q: 0.9, gain: 0.004 + train.near * 0.07, dur: 0.12, pan: train.pan }); }
+  }
+  step(run: boolean, soft: boolean) {
+    this.burst({ f: soft ? 170 : 260, type: 'lowpass', gain: (soft ? 0.16 : 0.22) * (run ? 1.3 : 1), dur: 0.09 });
+    if (!soft) this.burst({ f: 1500, q: 1.4, gain: 0.025, dur: 0.03, at: 0.008 });
+  }
+  click() { this.tone(720, 0.05, 0.09); }
+  paper() { this.burst({ f: 3400, q: 0.7, gain: 0.07, dur: 0.16, to: 5200 }); }
+  whistle() { for (const f of [932, 1175, 1397]) { this.tone(f, 0.035, 0.32, 0, 'triangle'); this.tone(f, 0.035, 0.6, 0.38, 'triangle'); } }
+  private bell(f: number, gain: number, at: number, dur = 3.2) { [[0.5, 0.35, 1.3], [1, 1, 1], [1.19, 0.5, 0.8], [1.5, 0.35, 0.7], [2, 0.6, 0.55], [2.74, 0.25, 0.35], [4.1, 0.12, 0.2]].forEach(([m, a, d]) => this.tone(f * m, gain * a, dur * d, at)); }
+  hang() { this.bell(1318, 0.045, 0, 1.4); this.bell(1760, 0.035, 0.11, 1.4); }
+  /** douze coups, pendant l'envol des décorations */
+  midnight() { for (let i = 0; i < 12; i++) this.bell(i === 11 ? 392 : 330, 0.12, i * 0.82, 3.4); }
+  carillon() { [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => this.bell(f, 0.09, i * 0.17, 2.6)); }
+  boom(pan: number) {
+    this.burst({ f: 150, to: 45, type: 'lowpass', gain: 0.5, dur: 1.1, pan, at: 0.06 });
+    for (let i = 0; i < 9; i++) this.burst({ f: 3000 + Math.random() * 3000, q: 3, gain: 0.02, dur: 0.03, pan, at: 0.6 + Math.random() * 0.9 });
+  }
+}

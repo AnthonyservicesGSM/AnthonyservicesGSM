@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
+  <title>Le Salon des Neiges</title>
+  <meta name="description" content="Un salon de Noël en 3D : le feu, le sapin, vos vœux et le compte à rebours jusqu’au 1er janvier 2027." />
+  <meta name="theme-color" content="#0c1512" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta property="og:title" content="Le Salon des Neiges" />
+  <meta property="og:description" content="Entrez, écrivez un vœu et attendez minuit au coin du feu." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://anthonyservicesgsm.github.io/AnthonyservicesGSM/salon-des-neiges/partage.jpg" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+</head>
+<body>
+  <canvas id="scene" aria-label="Salon de Noël en trois dimensions" tabindex="-1"></canvas>
+
+  <div id="hud" hidden>
+    <button id="mini" class="chip" type="button" aria-label="Masquer le compte à rebours"><span id="mini-text"></span></button>
+    <nav class="tools" aria-label="Menu">
+      <button id="btn-sound" class="tool" type="button" aria-label="Couper le son"></button>
+      <a id="btn-insta" class="tool" href="https://www.instagram.com/_teddy_flex" target="_blank" rel="noopener noreferrer" aria-label="Contacter Teddy sur Instagram (nouvel onglet)"></a>
+      <button id="btn-settings" class="tool" type="button" aria-label="Réglages"></button>
+    </nav>
+    <p id="toast" role="status" aria-live="polite"></p>
+    <section id="panel" class="panel" role="dialog" aria-labelledby="panel-title" hidden></section>
+    <div id="touch" hidden>
+      <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+      <div id="pads">
+        <button type="button" data-key="triangle" aria-label="Triangle : ce que je porte"></button>
+        <button type="button" data-key="square" aria-label="Carré : utiliser"></button>
+        <button type="button" data-key="circle" aria-label="Rond : annuler, ou courir si on le maintient"></button>
+        <button type="button" data-key="cross" aria-label="Croix : valider ou fermer"></button>
+      </div>
+    </div>
+    <p id="keys" hidden><b>ZQSD</b> marcher <b>Maj</b> courir <b>Souris</b> regarder <b>E</b> utiliser <b>Espace</b> valider <b>I</b> mes vœux</p>
+  </div>
+
+  <div id="title" aria-live="polite" hidden></div>
+  <div id="test" hidden></div>
+
+  <main id="entry">
+    <div class="entry-in">
+      <img src="./logo-mark.svg" width="96" height="120" alt="" />
+      <h1>Le Salon <span>des Neiges</span></h1>
+      <form id="entry-form" autocomplete="off">
+        <label for="name">Votre prénom</label>
+        <input id="name" name="name" type="text" maxlength="16" required autocapitalize="words" autocomplete="given-name" spellcheck="false" enterkeyhint="go" />
+        <button type="submit">Entrer</button>
+      </form>
+      <div id="loading" hidden>
+        <div class="bar" role="progressbar" aria-label="Chargement du salon" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <p id="loading-text"></p>
+      </div>
+      <div id="failure" role="alert" hidden><p></p><button type="button">Réessayer</button></div>
+    </div>
+  </main>
+  <noscript>Ce salon en 3D a besoin de JavaScript pour s’afficher.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
