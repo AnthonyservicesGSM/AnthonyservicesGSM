@@ -21,6 +21,10 @@ export class FollowCamera {
   private focus = new THREE.Vector3();
   private started = false;
 
+  private shift = { x: 0, y: 0 };
+  private goal = { x: 0, y: 0 };
+  /** décale l'image (en pixels) pour laisser la place à un panneau */
+  pan(to: { x: number; y: number } | null) { this.goal = to ?? { x: 0, y: 0 }; }
   resize(w: number, h: number) {
     const a = w / h;
     this.camera.aspect = a;
@@ -86,6 +90,12 @@ export class FollowCamera {
     const e = this.t * this.t * (3 - 2 * this.t);
     this.camera.position.lerpVectors(this.fromP, this.aim.position, e);
     this.camera.quaternion.slerpQuaternions(this.fromQ, this.aim.quaternion, e);
+    const s = this.shift, g = this.goal, k = 1 - Math.exp(-dt * 7);
+    if (s.x !== g.x || s.y !== g.y) {
+      s.x += (g.x - s.x) * k; s.y += (g.y - s.y) * k;
+      if (Math.hypot(g.x - s.x, g.y - s.y) < 0.5) { s.x = g.x; s.y = g.y; }
+      if (s.x || s.y) this.camera.setViewOffset(innerWidth, innerHeight, -s.x, -s.y, innerWidth, innerHeight); else this.camera.clearViewOffset();
+    }
     this.started = true;
   }
 }

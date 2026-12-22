@@ -6,6 +6,7 @@ import { Store } from './core/store.ts';
 import { WishBook } from './core/wishes.ts';
 import { Clock } from './core/clock.ts';
 import { Salon } from './salon.ts';
+import { Stage } from './player/stage.ts';
 
 const ui = new UI(), store = new Store(), wishes = new WishBook(), clock = new Clock();
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
@@ -23,12 +24,13 @@ else {
   salon.onProgress = (p) => { part = Math.max(part, p); if (entered) ui.progress(part); };
   const ready = Promise.all([salon.load(), wishes.open()]);
   ready.catch((e) => { console.error(e); ui.fail(LOST); });
-  ui.entry(store.data.name, (name) => {
+  const stage = new Stage(renderer, salon.dressing, document.querySelector('#stage')!);
+  ui.entry(store.data, stage, (name, look) => {
     entered = true;
-    store.set({ name });
+    store.set({ name, look });
     salon.unlockSound();
     ui.progress(part);
-    ready.then(() => { salon.start(); ui.open(); }, () => {});
+    ready.then(() => salon.enter(look)).then(() => { salon.start(); ui.open(); }, (e) => { console.error(e); ui.fail(LOST); });
   });
   if (new URLSearchParams(location.search).get('test') === '1') void import('./ui/test-panel.ts').then((m) => m.testPanel(salon, clock, store, wishes));
 }

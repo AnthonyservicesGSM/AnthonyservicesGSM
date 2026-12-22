@@ -14,7 +14,8 @@ export function testPanel(salon: Salon, clock: Clock, store: Store, wishes: Wish
   // un appui sur le titre replie le panneau, pour libérer un petit écran
   const list = el('div', {},
     go('1er déc.', () => target() - 31 * DAY + 60_000), go('J-20', () => target() - 20 * DAY), go('J-10', () => target() - 10 * DAY), go('J-1', () => target() - DAY),
-    go('−15 s', () => target() - 15_000), go('Après', () => target() + 3_600_000), go('Vraie heure', () => null));
+    go('−15 s', () => target() - 15_000), go('Après', () => target() + 3_600_000), go('Vraie heure', () => null),
+    ...([['pick', 'Prendre'], ['put', 'Poser'], ['drink', 'Boire'], ['stroke', 'Caresser']] as const).map(([g, label]) => el('button', { type: 'button', click: () => salon.gesture(g) }, label)));
   box.replaceChildren(el('button', { type: 'button', click: () => { list.hidden = !list.hidden; } }, 'Mode test'), out, list);
   box.hidden = false;
   setInterval(() => { out.textContent = `${new Date(clock.now()).toLocaleString('fr-FR')} · ${salon.fps} i/s · ${salon.level}`; }, 250);

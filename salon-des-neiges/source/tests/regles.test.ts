@@ -6,6 +6,7 @@ import { cleanName, sanitizeSettings } from '../src/core/store.ts';
 import { cleanText, makeBackup, readBackup, sanitizeWishes, SLOTS, WISH_MAX } from '../src/core/wishes.ts';
 import { CLOSE_AT, OPEN_AT, Proximity, type Interactable } from '../src/core/proximity.ts';
 import { detect, Governor } from '../src/core/quality.ts';
+import { DEFAULT_LOOK, GENDERS, HIDE_ORDER, SKINS, SLOTS_OF, sanitizeLook, textureOf, worn, type Look } from '../src/player/wardrobe.ts';
 
 import { distanceTo, FOOTPRINTS, TREE } from '../src/world/layout.ts';
 import { FAMILIES, shownOn, slots } from '../src/tree/tree.ts';
@@ -138,8 +139,33 @@ test('sapin : chaque emplacement de carte est accessible, décorations du 1er au
 });
 test('fichiers : chaque texture utilisée existe', () => {
   const at = (p: string) => existsSync(new URL(`../../media/${p}`, import.meta.url));
-  for (const f of ['house.glb', 'player.glb', 'light.webp', 'anchors.json', 'env/interior.hdr', 'env/night.webp', 'basis/basis_transcoder.wasm', 'tex/1k/twig_diff.ktx2', 'tex/1k/sweater_diff.ktx2', 'tex/1k/snow_diff.ktx2', 'tex/1k/snow_nor.ktx2']) assert.ok(at(f), f);
+  for (const f of ['house.glb', 'avatar/femme.glb', 'avatar/homme.glb', 'light.webp', 'anchors.json', 'env/interior.hdr', 'env/night.webp', 'basis/basis_transcoder.wasm', 'tex/1k/twig_diff.ktx2', 'tex/1k/snow_diff.ktx2', 'tex/1k/snow_nor.ktx2']) assert.ok(at(f), f);
   for (const [k, m] of Object.entries(MATERIALS)) for (const kind of m.maps ?? []) assert.ok(at(`tex/1k/${m.tex}_${kind}.ktx2`), `${k} ${kind}`);
   for (const t of HAS_2K) assert.ok(at(`tex/2k/${t.endsWith('_diff') ? t : `${t}_diff`}.ktx2`), t);
 });
 
+
+test('garde-robe : tous les choix ont leur fichier, et 3 options partout', () => {
+  for (const gender of GENDERS) {
+    for (const list of Object.values(SLOTS_OF)) assert.equal(list[gender].length, 3);
+    for (const suit of [false, true]) for (const s of SKINS) for (let i = 0; i < 3; i++) {
+      const look: Look = { ...DEFAULT_LOOK, gender, suit, skin: s.id, [gender]: Object.fromEntries(Object.entries(SLOTS_OF).map(([k, l]) => [k, l[gender][i].id])) };
+      assert.deepEqual(sanitizeLook(JSON.parse(JSON.stringify(look))), look, 'une tenue enregistrée se relit à l’identique');
+      const { parts, mask } = worn(look);
+      assert.equal(mask, suit ? 1 << HIDE_ORDER.indexOf('suit:0') : (1 << i) | (8 << i) | (64 << i));
+      for (const p of parts) { const f = textureOf(p, look); if (f) assert.ok(existsSync(new URL(`../../media/avatar/${f}.ktx2`, import.meta.url)), f); }
+    }
+  }
+});
+test('les données de la partie 1 passent à la version 2 sans perte', () => {
+  const v1 = { version: 1, name: 'Awa', quality: 'moyen', volume: 0.3, muted: true, target: '2026-12-31T23:00:00', sensitivity: 1.5, mini: false, train: false };
+  const now = sanitizeSettings(v1);
+  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, look: undefined });
+  assert.equal(now.look, null, 'le visiteur choisira son avatar');
+  const wish = { id: 'a', text: 'La santé', color: 1, slot: 3, at: 5 };
+  const old = readBackup(JSON.stringify({ app: 'salon-des-neiges', version: 1, exportedAt: '', settings: v1, wishes: [wish] }));
+  assert.deepEqual(old.wishes, [wish]);
+  assert.equal(old.settings.name, 'Awa');
+  assert.equal(sanitizeLook({ gender: 'robot' }), null);
+  assert.equal(sanitizeLook({ gender: 'homme', homme: { hair: 'crête' }, skin: 'bleu' })!.homme.hair, 'afro');
+});

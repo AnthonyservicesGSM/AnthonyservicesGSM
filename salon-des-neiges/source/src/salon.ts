@@ -24,9 +24,11 @@ import { firGeometry } from './tree/foliage.ts';
 import { Train } from './tree/train.ts';
 import { Fireworks } from './tree/fireworks.ts';
 import { Player } from './player/player.ts';
+import { Dressing, type Gesture } from './player/avatar.ts';
+import type { Look } from './player/wardrobe.ts';
 import { FollowCamera, type Shot } from './player/camera.ts';
 
-const WALK = 1.65, RUN = 3.3;
+const WALK = 1.5, RUN = 3.3;
 const SEAT = { stand: { x: -2.64, z: 1.12 }, sit: { x: -2.38, z: 1.12 } };
 const LEVELS: Record<Level, string> = { leger: 'Léger', moyen: 'Moyen', ultra: 'Ultra' };
 const SHOTS = {
@@ -48,6 +50,7 @@ export class Salon {
   private renderer: THREE.WebGLRenderer;
   private ui: UI; private store: Store; private wishes: WishBook; private clock: Clock;
   private assets: Assets;
+  readonly dressing: Dressing;
   private composer!: EffectComposer;
   private gov = new Governor();
   private sound = new Sound();
@@ -79,6 +82,7 @@ export class Salon {
     renderer.toneMappingExposure = 1.35;
     renderer.info.autoReset = false;
     this.assets = new Assets(renderer);
+    this.dressing = new Dressing(this.assets);
     this.assets.onProgress = (p) => this.onProgress(p * 0.97);
   }
   private auto: Level;
@@ -89,9 +93,9 @@ export class Salon {
     const q = PROFILES[this.level], a = this.assets;
     setTaps(q.taps);
     const fonts = Promise.all([document.fonts.load('64px Marcellus', '0123456789é'), document.fonts.load('16px Figtree')]).catch(() => []);
-    const [house, hdr, anchors, twig, playerGltf, sweater, wool, physics] = await Promise.all([
+    const [house, hdr, anchors, twig, physics] = await Promise.all([
       loadHouse(a), a.hdr('env/interior.hdr'), a.json<{ bulbs: number[][]; candles: number[][] }>('anchors.json'), a.tex('twig_diff'),
-      a.model('player.glb', 4), a.tex('sweater_diff'), a.tex('wool_nor'), a.track(6, () => Physics.create(START)), fonts,
+      a.track(6, () => Physics.create(START)), fonts,
     ]);
     this.house = house; this.physics = physics;
     twig.wrapS = twig.wrapT = THREE.ClampToEdgeWrapping;
@@ -108,7 +112,7 @@ export class Salon {
     this.count = new Countdown(glow);
     this.works = new Fireworks(q.sparks, this.outside.flash);
     this.works.onBurst = (pan) => this.sound.boom(pan);
-    this.player = new Player(playerGltf, sweater, wool);
+    this.player = new Player();
     this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, p.x > -4.68 && p.x < -1.18 && p.z > -0.5 && p.z < 2.52); };
     const extra = decor(twig);
     scene.add(house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root);
@@ -134,6 +138,26 @@ export class Salon {
     this.onProgress(1);
     if (q.tex2k) void house.sharpen();
   }
+  /** Le visiteur a choisi son avatar : on l'habille, et on prépare son affichage. */
+  async enter(look: Look) {
+    await this.wear(look);
+    this.player.root.position.set(this.physics.pos.x, 0, this.physics.pos.z);
+    this.player.update(0.016);
+    await this.renderer.compileAsync(this.scene, this.camera.camera).catch(() => {});
+    this.composer.render(0.016);
+  }
+  private wanted = '';
+  private async wear(look: Look) {
+    const key = JSON.stringify(look);
+    if (key === this.wanted) return;
+    this.wanted = key;
+    try {
+      const body = await this.dressing.dress(look);
+      if (this.wanted === key) this.player.use(body);
+    } catch (e) { if (this.wanted === key) this.wanted = ''; throw e; }
+  }
+  /** Un geste de l'avatar : prendre, poser, boire, caresser. */
+  gesture(g: Gesture) { if (this.mode === 'free' || g === 'drink') this.player.gesture(g); }
   private lights(size: number) {
     const [k, f] = [LIGHTS.find((l) => l.name === 'key')!, LIGHTS.find((l) => l.name === 'fire')!];
     const key = this.key = new THREE.SpotLight(new THREE.Color(...k.color), k.power, 0, k.spot!.angle, k.spot!.penumbra, 2);
@@ -195,6 +219,7 @@ export class Salon {
     this.sound.setVolume(s.muted ? 0 : s.volume);
     this.ui.sound(!s.muted && s.volume > 0);
     this.train.running = s.train;
+    if (this.started && s.look) this.wear(s.look).catch(() => this.ui.toast('La tenue n’a pas pu se charger. Vérifiez votre connexion.'));
     const want = s.quality === 'auto' ? this.auto : s.quality;
     if (want !== this.level) this.setLevel(want);
   }
@@ -213,6 +238,7 @@ export class Salon {
     change: (p: Partial<Settings>) => this.store.set(p),
     level: () => LEVELS[this.level],
     persistent: () => this.wishes.persistent,
+    fitting: (on: boolean) => this.fit(on),
     exportData: () => {
       const b = new Blob([JSON.stringify(makeBackup(this.store.data, this.wishes.list, Date.now()), null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -223,7 +249,7 @@ export class Salon {
     importData: async (f: File) => {
       const d = readBackup(await f.text());
       await this.wishes.replaceAll(d.wishes);
-      this.store.set({ ...d.settings, name: d.settings.name || this.store.data.name });
+      this.store.set({ ...d.settings, name: d.settings.name || this.store.data.name, look: d.settings.look ?? this.store.data.look });
       this.closeMenu();
     },
     clearAll: async () => { await this.wishes.replaceAll([]); this.store.clear(); location.reload(); },
@@ -257,7 +283,27 @@ export class Salon {
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.stop(); this.ui.fail('L’affichage 3D s’est interrompu. Rechargez pour revenir au salon.'); });
   }
   private openSettings() { if (this.ui.shown === '!settings') this.ui.dismiss(); else { this.closeMenu(); this.ui.settings(this.menu); } }
-  private closeMenu() { this.ui.hide(); this.close = false; }
+  private closeMenu() { this.ui.hide(); this.close = false; this.fit(false); }
+  private mirror: Shot | null = null;
+  /** Essayage : la caméra se place devant l'avatar, dans la partie libre de l'écran. */
+  private fit(on: boolean) {
+    document.body.classList.toggle('fitting', on);
+    if (!on) { this.mirror = null; this.camera.pan(null); return; }
+    requestAnimationFrame(() => {
+      if (!document.body.classList.contains('fitting')) return;
+      const r = document.querySelector('#panel')!.getBoundingClientRect(), wide = r.width < innerWidth * 0.6;
+      // la moitié haute, ou la partie à gauche du panneau
+      const free = wide ? { x: r.left / 2, y: innerHeight / 2, h: innerHeight * 0.94, w: r.left } : { x: innerWidth / 2, y: (60 + r.top) / 2, h: r.top - 66, w: innerWidth };
+      this.camera.pan({ x: free.x - innerWidth / 2, y: free.y - innerHeight / 2 });
+      if (this.mirror) return;
+      const p = this.physics.pos, seated = this.mode !== 'free', half = Math.tan((this.camera.camera.fov * Math.PI) / 360);
+      const need = Math.max((2.15 * innerHeight) / (2 * half * free.h), (1.0 * innerHeight) / (2 * half * free.w)), eye = new THREE.Vector3(p.x, 1, p.z);
+      // on part du côté où se trouve déjà la caméra, sinon du plus dégagé
+      const best = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI].map((o) => { const a = seated ? -Math.PI / 2 : this.camera.yaw + o; return { a, d: Math.min(need, this.physics.sight(eye, new THREE.Vector3(Math.sin(a), 0.08, Math.cos(a)), need) - 0.08) - Math.abs(o) * 0.12, }; }).sort((a, b) => b.d - a.d)[0];
+      const d = Math.max(1.1, seated ? Math.min(need, 1.9) : best.d);
+      this.mirror = { pos: [p.x + Math.sin(best.a) * d, 1.08, p.z + Math.cos(best.a) * d], look: [p.x, 0.88, p.z] };
+    });
+  }
   private press(k: Key) {
     if (this.cinema === 'on' && this.camera.fixed && (k === 'circle' || k === 'cross')) { this.cinema = 'skipped'; return; }
     if (this.mode === 'seated' && k === 'circle' && !this.ui.busy) { this.stand(); return; }
@@ -274,6 +320,7 @@ export class Salon {
       this.writing = false;
       if (w) void this.wishes.edit(w.id, text, color).then(() => this.ui.toast('Vœu enregistré.'));
       else {
+        this.player.gesture('pick');
         void this.wishes.create(text, color, this.clock.now());
         this.sound.paper();
         this.ui.toast('La carte est dans vos mains. Accrochez-la au sapin.');
@@ -315,7 +362,7 @@ export class Salon {
   private treePanel() {
     const c = this.wishes.carried;
     if (c) return { key: `tree-hang-${c.id}-${this.slot === null}`, title: 'Accrocher la carte', quote: { text: c.text, color: CARD_COLORS[c.color] }, text: this.slot === null ? 'Plus de place ici : faites le tour du sapin.' : undefined,
-      actions: this.slot === null ? [] : [{ key: 'cross' as Key, label: 'Accrocher ici', run: () => { if (this.slot !== null) void this.wishes.hang(this.slot).then((ok) => { if (ok) { this.sound.hang(); this.ui.toast('Votre vœu est sur le sapin.'); } }); } }] };
+      actions: this.slot === null ? [] : [{ key: 'cross' as Key, label: 'Accrocher ici', run: () => { if (this.slot !== null) void this.wishes.hang(this.slot).then((ok) => { if (ok) { this.player.gesture('put'); this.sound.hang(); this.ui.toast('Votre vœu est sur le sapin.'); } }); } }] };
     const w = this.reading;
     if (w) return { key: `tree-${w.id}-${w.text}-${w.color}`, title: 'Votre vœu', quote: { text: w.text, color: CARD_COLORS[w.color] }, actions: [
       { key: 'square' as Key, label: 'Modifier', run: () => this.write(w) },
@@ -400,11 +447,11 @@ export class Salon {
     shared.uSky.value.copy(SKY_BASE).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
-    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.intro > 0 ? SHOTS.intro : null;
+    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.intro > 0 ? SHOTS.intro : null;
     this.camera.setShot(shot);
     document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
     this.camera.update(dt, p, this.physics);
-    this.player.root.visible = this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, 1.3, p.z)) > 0.62;
+    this.player.root.visible = this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, 1.3, p.z)) > (this.cinema === 'on' && shot ? 2.6 : 0.62);
     this.proximity(dt, t);
     // sons
     const cam = this.camera.camera.position, r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.camera.quaternion);
@@ -445,6 +492,7 @@ export class Salon {
       this.walked += done;
       if (this.walked > 6) this.ui.hideHelp();
     } else this.speed = 0;
+    if (this.mirror && this.mode === 'free') { pl.heading += dt * 0.6; pl.root.rotation.y = pl.heading; }
     if (this.mode === 'to-seat') {
       const dx = SEAT.stand.x - p.x, dz = SEAT.stand.z - p.z, d = Math.hypot(dx, dz);
       if (d > 0.05 && this.timer > -3) { const st = Math.min(d, 1.2 * dt); this.physics.move((dx / d) * st, (dz / d) * st); pl.turn(Math.atan2(dx, dz), dt); pose = 'walk'; speed = 1.2; }

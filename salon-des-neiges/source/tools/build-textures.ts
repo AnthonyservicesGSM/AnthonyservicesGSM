@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { join } from 'node:path';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import sharp from 'sharp';
-import { rugSvg, sweaterSvg } from './patterns.ts';
+import { rugSvg } from './patterns.ts';
 
 const SRC = process.env.SALON_SOURCES ?? '/tmp/salon-sources';
 const OUT = new URL('../../media/', import.meta.url).pathname;
@@ -144,7 +144,6 @@ pbr('check', (r) => `${PH}textures-textiles-and-leather/fabric_pattern_07/${r}/f
 pbr('wool', (r) => `${PH}textures-textiles-and-leather/curly_teddy_natural/${r}/curly_teddy_natural_`, [1024], std);
 pbr('snow', (r) => `${PH}textures-ground-and-terrain-5/snow_02/${r}/snow_02_`, [1024], { diff: 'diff', nor: 'nor_gl' });
 add('rug_diff', 1024, 'color', () => svg(rugSvg(), 1024, 1024));
-add('sweater_diff', 512, 'color', () => svg(sweaterSvg(), 512, 512));
 
 const twigs = (r: string) => `${PH}models-nature/fir_sapling_medium/${r}/textures/fir_sapling_medium_twigs_`;
 const isTwig = (u: number, v: number) => u > 0.18 && u < 0.97 && v > 0.03 && v < 0.845 && !(u > 0.86 && v > 0.7);

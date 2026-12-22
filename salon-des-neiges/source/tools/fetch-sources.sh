@@ -29,8 +29,15 @@ get $Z-models-food-and-kitchen '/tea_set_01/' '/brass_pot_01/' '/wooden_cutting_
 get $Z-models-containers-and-storage '/wicker_basket_01/'
 get $Z-models-electronics-and-appliances '/electric_stove/'
 get Mesh2Motion/mesh2motion-app '/LICENSE*' '/static/assets/human/variations/base.glb' \
-  '/static/assets/human/animations/idle-subtle.glb' '/static/assets/human/animations/walk.glb' \
-  '/static/assets/human/animations/walk-relaxed.glb' '/static/assets/human/animations/jog.glb' \
-  '/static/assets/human/animations/sitting-idle.glb' '/static/assets/human/animations/sitting-enter.glb' \
-  '/static/assets/human/animations/walk-carry.glb' '/static/assets/human/animations/pickup-table.glb'
+  '/static/assets/human/animations/idle-subtle.glb' \
+  '/static/assets/human/animations/walk-relaxed.glb' \
+  '/static/assets/human/animations/run-female.glb' \
+  '/static/assets/human/animations/sitting-idle.glb' \
+  '/static/assets/human/animations/sitting-enter.glb' \
+  '/static/assets/human/animations/walk-carry.glb' \
+  '/static/assets/human/animations/pickup-table.glb' \
+  '/static/assets/human/animations/consume.glb' \
+  '/static/assets/human/animations/fixing-kneeling.glb'
+# corps, vêtements et cheveux CC0 de MakeHuman
+get ffunch/vrm-avatar-maker '/LICENSE' '/ASSETS.md' '/web/assets/'
 echo "Sources prêtes dans $DEST"
