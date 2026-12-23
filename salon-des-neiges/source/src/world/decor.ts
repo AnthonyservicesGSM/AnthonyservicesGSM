@@ -1,6 +1,6 @@
-/** Couronne, guirlande du manteau et plaque « Contacter Teddy ». */
+/** Couronne de la porte et plaque « Contacter Teddy ». */
 import * as THREE from 'three';
-import { FIREPLACE, PLAQUE, SALON } from './layout.ts';
+import { PLAQUE, SALON } from './layout.ts';
 import { makeProbe, probeAt, probeMat } from './shading.ts';
 import { garland } from '../tree/foliage.ts';
 import { foliageMaterial } from '../tree/tree.ts';
@@ -9,57 +9,44 @@ import { Kit, rng } from '../tree/kit.ts';
 export const INSTAGRAM = 'https://www.instagram.com/_teddy_flex';
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-export function decor(twig: THREE.Texture): { group: THREE.Group; statics: THREE.Mesh[] } {
+export function decor(): { group: THREE.Group; statics: THREE.Mesh[] } {
   const group = new THREE.Group(), statics: THREE.Mesh[] = [];
   const r = rng(9);
-  const berries = (at: THREE.Vector3, out: THREE.Vector3, k: Kit, n: number) => {
-    for (let i = 0; i < n; i++) k.add(new THREE.SphereGeometry(0.011, 8, 6), i % 4 === 3 ? 0xd9a441 : 0xa81622, at.x + out.x * 0.05 + (r() - 0.5) * 0.05, at.y + out.y * 0.05 + (r() - 0.5) * 0.05, at.z + out.z * 0.05 + (r() - 0.5) * 0.05);
-  };
-  const make = (cards: ReturnType<typeof garland>, kit: Kit, at: THREE.Vector3) => {
-    const probe = makeProbe();
-    probeAt(at, probe);
-    const g = new THREE.Mesh(cards.done(), foliageMaterial(twig, probe, {}));
-    const b = new THREE.Mesh(kit.done(), probeMat({ vertexColors: true, roughness: 0.3, envMapIntensity: 1.2 }, probe));
-    for (const m of [g, b]) { m.castShadow = m.receiveShadow = true; statics.push(m); group.add(m); }
-  };
-  // couronne sur la porte d'entrée
+  const push = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; statics.push(m); group.add(m); };
+  // couronne sur la porte d'entrée : feuillage dessiné, petites boules, ruban rose
   {
-    const c = V(0, 1.56, SALON.z1 - 0.03), out = V(0, 0, -1), k = new Kit();
-    const curve = new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return V(c.x + Math.cos(a) * 0.17, c.y + Math.sin(a) * 0.17, c.z - 0.02); }), true);
-    for (let i = 0; i < 9; i++) berries(curve.getPointAt(i / 9), out, k, 4);
+    const c = V(0, 1.56, SALON.z1 - 0.03), out = V(0, 0, -1), k = new Kit(), probe = makeProbe();
+    probeAt(V(0, 1.6, 4.2), probe);
+    const curve = new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return V(c.x + Math.cos(a) * 0.19, c.y + Math.sin(a) * 0.19, c.z - 0.03); }), true);
+    const pop = [0xe23b3b, 0xffc94a, 0xffffff, 0x7fc4ff, 0xff5fa2];
+    for (let i = 0; i < 15; i++) { const p = curve.getPointAt(i / 15), s = 0.017 + r() * 0.012; k.add(new THREE.SphereGeometry(s, 14, 10), pop[i % 5], p.x + (r() - 0.5) * 0.05, p.y + (r() - 0.5) * 0.05, p.z - 0.05); }
     for (const s of [-1, 1]) {
-      k.add(new THREE.TorusGeometry(0.05, 0.02, 6, 14).scale(1.2, 0.75, 0.6), 0x8f1522, c.x + s * 0.06, c.y - 0.17, c.z - 0.09);
-      k.add(new THREE.BoxGeometry(0.036, 0.19, 0.007).rotateZ(s * 0.25), 0x7c101c, c.x + s * 0.04, c.y - 0.28, c.z - 0.075);
+      k.add(new THREE.TorusGeometry(0.05, 0.02, 8, 18).scale(1.2, 0.75, 0.6), 0xff5fa2, c.x + s * 0.06, c.y - 0.19, c.z - 0.1);
+      k.add(new THREE.BoxGeometry(0.036, 0.19, 0.007).rotateZ(s * 0.25), 0xe8438a, c.x + s * 0.04, c.y - 0.3, c.z - 0.085);
     }
-    k.add(new THREE.SphereGeometry(0.024, 10, 8), 0xa81c2b, c.x, c.y - 0.17, c.z - 0.1);
-    make(garland(curve, 90, 0.15, out, 5), k, V(0, 1.6, 4.2));
+    k.add(new THREE.SphereGeometry(0.024, 12, 10), 0xffffff, c.x, c.y - 0.19, c.z - 0.11);
+    push(new THREE.Mesh(garland(curve, 64, 0.13, out, 5).done(), foliageMaterial(probe, {})));
+    push(new THREE.Mesh(k.done(), probeMat({ vertexColors: true, roughness: 0.3 }, probe)));
   }
-  // guirlande du manteau, drapée en deux vagues
-  {
-    const x = SALON.x0 + FIREPLACE.d + 0.09, z0 = FIREPLACE.z - 1.16, z1 = FIREPLACE.z + 1.16, out = V(0.9, 0.35, 0).normalize(), k = new Kit();
-    const curve = new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => { const t = i / 12; return V(x + 0.02, 1.325 - 0.1 * Math.abs(Math.sin(t * Math.PI * 2)), z0 + (z1 - z0) * t); }));
-    for (let i = 1; i < 10; i++) berries(curve.getPointAt(i / 10), out, k, 5);
-    make(garland(curve, 130, 0.17, out, 8), k, V(-4.8, 1.3, 1));
-  }
-  // plaque de laiton près de la porte
+  // plaque blanche, icône en dégradé, près de la porte
   {
     const c = document.createElement('canvas'); c.width = 512; c.height = 272;
     const x = c.getContext('2d')!;
-    x.fillStyle = '#c99a48'; x.fillRect(0, 0, 512, 272);
-    for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${r() > 0.5 ? '255,235,180' : '90,60,20'},.05)`; x.fillRect(0, r() * 272, 512, 1); }
-    x.strokeStyle = '#4a3210'; x.lineWidth = 4; x.strokeRect(16, 16, 480, 240);
-    x.fillStyle = '#33220b'; x.textAlign = 'center'; x.font = '50px Marcellus, Georgia, serif'; x.fillText('Contacter Teddy', 256, 206);
-    x.lineWidth = 7; x.strokeStyle = '#33220b';
-    x.beginPath(); x.roundRect(212, 52, 88, 88, 24); x.stroke();
-    x.beginPath(); x.arc(256, 96, 21, 0, 7); x.stroke();
-    x.beginPath(); x.arc(281, 71, 5, 0, 7); x.fill();
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 512, 272);
+    const g = x.createLinearGradient(200, 150, 312, 40);
+    g.addColorStop(0, '#ffc94a'); g.addColorStop(0.5, '#ff5fa2'); g.addColorStop(1, '#0b3cf5');
+    x.fillStyle = g; x.beginPath(); x.roundRect(200, 32, 112, 112, 32); x.fill();
+    x.lineWidth = 9; x.strokeStyle = '#fff'; x.fillStyle = '#fff';
+    x.beginPath(); x.roundRect(220, 52, 72, 72, 21); x.stroke();
+    x.beginPath(); x.arc(256, 88, 17, 0, 7); x.stroke();
+    x.beginPath(); x.arc(277, 67, 5, 0, 7); x.fill();
+    x.fillStyle = '#14183a'; x.textAlign = 'center'; x.font = '800 54px Figtree, system-ui, sans-serif'; x.fillText('Contacter Teddy', 256, 218);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const probe = makeProbe();
     probeAt({ x: PLAQUE.x, y: PLAQUE.y, z: PLAQUE.z - 0.5 }, probe);
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.2, 0.012), [0, 1, 2, 3, 4, 5].map((i) => probeMat(i === 5 ? { map: t, roughness: 0.34, metalness: 0.75, envMapIntensity: 1.6 } : { color: 0xb98a3c, roughness: 0.3, metalness: 1 }, probe)));
-    plate.position.set(PLAQUE.x, PLAQUE.y, PLAQUE.z - 0.007);
-    plate.receiveShadow = true;
-    group.add(plate); statics.push(plate);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.234, 0.014), [0, 1, 2, 3, 4, 5].map((i) => probeMat(i === 5 ? { map: t, roughness: 0.4 } : { color: 0xff5fa2, roughness: 0.4 }, probe)));
+    plate.position.set(PLAQUE.x, PLAQUE.y, PLAQUE.z - 0.008);
+    push(plate);
   }
   return { group, statics };
 }

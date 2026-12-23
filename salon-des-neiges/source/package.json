@@ -14,14 +14,12 @@
     "test": "node --test tests/*.test.ts",
     "plan": "node tools/plan.ts",
     "assets:sources": "bash tools/fetch-sources.sh",
-    "assets:textures": "node tools/build-textures.ts",
     "assets:house": "node tools/build-house.ts",
     "assets:avatars": "node tools/build-avatars.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.19.3",
     "@fontsource-variable/figtree": "^5.3.1",
-    "@fontsource/marcellus": "^5.3.1",
     "postprocessing": "^6.39.6",
     "three": "^0.180.0"
   },

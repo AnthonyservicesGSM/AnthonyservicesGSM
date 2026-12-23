@@ -21,7 +21,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs =
   return e;
 }
 const icon = (html: string) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild!; };
-const COLOR_NAMES = ['Crème', 'Grenat', 'Vert sapin', 'Or', 'Bleu nuit'];
+const COLOR_NAMES = ['Crème', 'Rouge', 'Vert', 'Or', 'Bleu', 'Rose'];
 
 export type MenuActions = {
   settings: () => Settings;
@@ -243,7 +243,7 @@ export class UI {
     if (tab === 'image') {
       const seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Qualité' }, ...([['auto', 'Auto'], ['leger', 'Léger'], ['moyen', 'Moyen'], ['ultra', 'Ultra']] as [Quality, string][]).map(([q, t]) =>
         el('button', { type: 'button', 'aria-pressed': String(s.quality === q), click: () => { m.change({ quality: q }); this.settings(m, 'image'); } }, t)));
-      body.push(el('div', { class: 'field' }, el('span', {}, 'Qualité'), seg), el('p', { class: 'muted' }, `Niveau actuel : ${m.level()}. Le nombre d’aiguilles et de flocons change à la prochaine visite.`), range('Sensibilité du regard', s.sensitivity, 0.4, 2, (v) => m.change({ sensitivity: v })));
+      body.push(el('div', { class: 'field' }, el('span', {}, 'Qualité'), seg), el('p', { class: 'muted' }, `Niveau actuel : ${m.level()}. Le nombre de flocons change à la prochaine visite.`), check('Vue grand-angle', s.wide, (v) => m.change({ wide: v })), range('Sensibilité du regard', s.sensitivity, 0.4, 2, (v) => m.change({ sensitivity: v })));
     } else if (tab === 'tenue') {
       body.push(wardrobe(s.look ?? DEFAULT_LOOK, (look) => m.change({ look })));
     } else if (tab === 'son') {

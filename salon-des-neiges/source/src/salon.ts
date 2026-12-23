@@ -1,10 +1,11 @@
 /** Assemble le monde, le joueur et les règles du salon. */
 import * as THREE from 'three';
-import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import type { UI } from './ui/ui.ts';
 import type { Settings, Store } from './core/store.ts';
 import { CARD_COLORS, SLOTS, makeBackup, readBackup, type Wish, type WishBook } from './core/wishes.ts';
-import { FINALE, finaleAt, parseTarget, seasonDay, seasonProgress, split, type Clock, type FinaleState } from './core/clock.ts';
+import { FINALE, finaleAt, parseTarget, seasonDay, seasonProgress, split, sunlight, type Clock, type FinaleState } from './core/clock.ts';
 import { Assets } from './core/assets.ts';
 import { detect, Governor, PROFILES, type Level } from './core/quality.ts';
 import { Input } from './core/input.ts';
@@ -13,14 +14,14 @@ import { Proximity, type Key } from './core/proximity.ts';
 import { Sound } from './core/audio.ts';
 import { byId, distanceTo, PLAQUE, SALON, SOFA, START, STATION, TABLE, TREE } from './world/layout.ts';
 import { LIGHTS } from './world/lighting-data.ts';
-import { setTaps, shared, SKY_BASE } from './world/shading.ts';
-import { loadHouse, type House } from './world/house.ts';
+import { setTaps, shared, SKY_DAY, SKY_NIGHT } from './world/shading.ts';
+import { AnimeEffect } from './world/anime.ts';
+import { loadHouse } from './world/house.ts';
 import { Outside } from './world/outside.ts';
 import { Fire } from './world/fire.ts';
 import { Countdown } from './world/countdown.ts';
 import { decor, glowTexture, INSTAGRAM } from './world/decor.ts';
 import { familyOfDay, shownOn, slots, Tree } from './tree/tree.ts';
-import { firGeometry } from './tree/foliage.ts';
 import { Train } from './tree/train.ts';
 import { Fireworks } from './tree/fireworks.ts';
 import { Player } from './player/player.ts';
@@ -32,9 +33,9 @@ const WALK = 1.5, RUN = 3.3;
 const SEAT = { stand: { x: -2.64, z: 1.12 }, sit: { x: -2.38, z: 1.12 } };
 const LEVELS: Record<Level, string> = { leger: 'Léger', moyen: 'Moyen', ultra: 'Ultra' };
 const SHOTS = {
-  intro: { pos: [4.7, 2.15, 4.2], look: [-3.2, 1.75, -1.3], drift: [-0.12, 0, -0.03] },
-  table: { pos: [-2.35, 1.5, 2.55], look: [-3.5, 0.45, 1.15] },
-  clock: { pos: [-2.7, 2.25, 1.0], look: [-5.5, 2.6, 1.0] },
+  intro: { pos: [4.6, 2.0, 3.9], look: [-2.9, 1.55, -1.2], drift: [-0.12, 0, -0.03] },
+  table: { pos: [-2.2, 1.55, 2.5], look: [-3.4, 0.4, 1.15] },
+  clock: { pos: [-2.4, 2.3, 1.0], look: [-5.5, 2.55, 1.0] },
   tree: { pos: [0.9, 1.75, 1.5], look: [-3.3, 2.25, -2.6], drift: [-0.05, 0.02, -0.05] },
   bay: { pos: [0.6, 1.7, 2.9], look: [-0.5, 2.95, -5], drift: [0, 0.008, -0.05] },
 } satisfies Record<string, Shot>;
@@ -56,7 +57,7 @@ export class Salon {
   private sound = new Sound();
   private input!: Input;
   private near = new Proximity();
-  private house!: House; private outside!: Outside; private fire!: Fire; private count!: Countdown;
+  private outside!: Outside; private fire!: Fire; private count!: Countdown;
   private tree!: Tree; private train!: Train; private works!: Fireworks;
   physics!: Physics; player!: Player;
   private key!: THREE.SpotLight; private hearth!: THREE.PointLight;
@@ -79,7 +80,7 @@ export class Salon {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.BasicShadowMap;
     renderer.toneMapping = THREE.NoToneMapping;
-    renderer.toneMappingExposure = 1.35;
+    renderer.toneMappingExposure = 1;
     renderer.info.autoReset = false;
     this.assets = new Assets(renderer);
     this.dressing = new Dressing(this.assets);
@@ -92,29 +93,23 @@ export class Salon {
   async load() {
     const q = PROFILES[this.level], a = this.assets;
     setTaps(q.taps);
-    const fonts = Promise.all([document.fonts.load('64px Marcellus', '0123456789é'), document.fonts.load('16px Figtree')]).catch(() => []);
-    const [house, hdr, anchors, twig, physics] = await Promise.all([
-      loadHouse(a), a.hdr('env/interior.hdr'), a.json<{ bulbs: number[][]; candles: number[][] }>('anchors.json'), a.tex('twig_diff'),
-      a.track(6, () => Physics.create(START)), fonts,
-    ]);
-    this.house = house; this.physics = physics;
-    twig.wrapS = twig.wrapT = THREE.ClampToEdgeWrapping;
-    this.outside = await Outside.load(a, q, twig, firGeometry(150, 12, 0.62));
+    const fonts = Promise.all([document.fonts.load('800 64px Figtree', '0123456789é'), document.fonts.load('500 16px Figtree')]).catch(() => []);
+    const [house, physics] = await Promise.all([loadHouse(a), a.track(6, () => Physics.create(START)), fonts]);
+    this.physics = physics;
+    this.outside = new Outside(q);
     const glow = glowTexture(), scene = this.scene;
-    scene.background = new THREE.Color(0x05080f);
+    scene.background = new THREE.Color(0x9db4f0);
     const pm = new THREE.PMREMGenerator(this.renderer);
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
-    scene.environment = pm.fromEquirectangular(hdr).texture;
-    hdr.dispose();
-    this.tree = new Tree(q, twig, glow);
+    scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.tree = new Tree(q, glow);
     this.train = new Train();
-    this.fire = new Fire(anchors);
-    this.count = new Countdown(glow);
+    this.fire = new Fire();
+    this.count = new Countdown();
     this.works = new Fireworks(q.sparks, this.outside.flash);
     this.works.onBurst = (pan) => this.sound.boom(pan);
     this.player = new Player();
-    this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, p.x > -4.68 && p.x < -1.18 && p.z > -0.5 && p.z < 2.52); };
-    const extra = decor(twig);
+    this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, p.x < SALON.x1); };
+    const extra = decor();
     scene.add(house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root);
     this.lights(q.shadow);
     const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...this.count.group.children as THREE.Mesh[]];
@@ -136,7 +131,6 @@ export class Salon {
     this.composer.render(0.016);
     this.works.points.visible = false;
     this.onProgress(1);
-    if (q.tex2k) void house.sharpen();
   }
   /** Le visiteur a choisi son avatar : on l'habille, et on prépare son affichage. */
   async enter(look: Look) {
@@ -182,6 +176,8 @@ export class Salon {
     this.scene.add(cam);
     this.outside.glass.visible = false;
     shared.uStaticOn.value = 0;
+    shared.uDay.value = sunlight(new Date(this.clock.now()));
+    shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value);
     cam.update(this.renderer, this.scene);
     const map = this.key.shadow.map!;
     shared.uStatic.value = map.texture;
@@ -200,16 +196,20 @@ export class Salon {
     this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType, multisampling: q.msaa });
     const cam = this.camera.camera;
     this.composer.addPass(new RenderPass(this.scene, cam));
-    this.composer.addPass(new EffectPass(cam,
-      new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.0, luminanceSmoothing: 0.35, intensity: 0.75, radius: 0.72, levels: q.bloomLevels }),
-      new VignetteEffect({ offset: 0.28, darkness: 0.5 }),
-      new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC })));
+    this.composer.addPass(new EffectPass(cam, this.ink,
+      new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.12, luminanceSmoothing: 0.25, intensity: 0.55, radius: 0.7, levels: q.bloomLevels }),
+      new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })));
   }
+  private ink = new AnimeEffect();
   private resize() {
     const q = PROFILES[this.level], w = innerWidth, h = innerHeight;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.dpr) * this.gov.scale);
+    const ratio = Math.min(devicePixelRatio || 1, q.dpr) * this.gov.scale;
+    this.renderer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
+    this.camera.wide = this.store.data.wide;
     this.camera.resize(w, h);
+    this.ink.lens(this.store.data.wide ? 0.13 : 0);
+    this.ink.size(this.camera.camera.fov, h * ratio, ratio);
   }
 
   /* ----------------------------------------------------------- réglages */
@@ -219,6 +219,7 @@ export class Salon {
     this.sound.setVolume(s.muted ? 0 : s.volume);
     this.ui.sound(!s.muted && s.volume > 0);
     this.train.running = s.train;
+    if (s.wide !== this.camera.wide) this.resize();
     if (this.started && s.look) this.wear(s.look).catch(() => this.ui.toast('La tenue n’a pas pu se charger. Vérifiez votre connexion.'));
     const want = s.quality === 'auto' ? this.auto : s.quality;
     if (want !== this.level) this.setLevel(want);
@@ -230,7 +231,6 @@ export class Salon {
     this.composer.multisampling = q.msaa;
     setTaps(q.taps);
     this.scene.traverse((o) => { const m = (o as THREE.Mesh).material; for (const k of Array.isArray(m) ? m : m ? [m] : []) if ((k as THREE.MeshStandardMaterial).isMeshStandardMaterial) k.needsUpdate = true; });
-    if (q.tex2k) void this.house.sharpen();
     this.resize();
   }
   private menu = {
@@ -349,7 +349,7 @@ export class Salon {
       const front = this.physics.pos.x < -2.3;
       return { key: `sofa-${front}`, title: 'Canapé', text: front ? 'La meilleure place, face au feu.' : 'Passez du côté de la cheminée pour vous asseoir.', actions: front ? [{ key: 'square', label: 'S’asseoir', run: () => this.sit() }] : [] };
     } });
-    n.add({ id: 'fire', name: 'Cheminée', distance: foot('guard'), target: at(SALON.x0, 1), panel: () => ({
+    n.add({ id: 'fire', name: 'Cheminée', distance: foot('fireplace'), target: at(SALON.x0, 1), panel: () => ({
       key: `fire-${this.close}-${this.over}`, title: 'Cheminée', text: this.over ? 'L’heure est passée. Bonne année !' : `Le compte à rebours vise le ${new Date(this.target).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/^1 /, '1er ')}.`,
       actions: [{ key: 'square', label: 'Attiser le feu', run: () => { this.fire.stir(); this.sound.paper(); } }, { key: 'triangle', label: this.close ? 'Reculer' : 'Voir de près', run: () => { this.close = !this.close; } }],
     }) });
@@ -442,9 +442,12 @@ export class Salon {
     this.fire.update(dt, t);
     shared.uRoom.value = fin.room;
     this.key.intensity = LIGHTS[0].power * fin.room;
-    this.hearth.intensity = LIGHTS[1].power * this.fire.level * (0.45 + 0.55 * fin.room);
+    this.hearth.intensity = LIGHTS[1].power * this.fire.level;
     const fl = this.outside.flash.value;
-    shared.uSky.value.copy(SKY_BASE).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
+    // dehors, il fait le temps de l'appareil ; le final se joue toujours de nuit
+    const sun = fin.running ? 0 : sunlight(new Date(now));
+    shared.uDay.value += (sun - shared.uDay.value) * Math.min(1, dt * 1.2);
+    shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar(0.4 + 0.6 * fin.room).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
     const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.intro > 0 ? SHOTS.intro : null;

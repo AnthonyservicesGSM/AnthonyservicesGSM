@@ -37,6 +37,12 @@ export function split(now: number, target: number): Split {
   return { total, days: Math.floor(total / 86400), hours: Math.floor(total / 3600) % 24, minutes: Math.floor(total / 60) % 60, seconds: total % 60 };
 }
 
+/** Lumière du jour dehors, de 0 (nuit) à 1, selon l'heure de l'appareil. */
+export function sunlight(d: Date): number {
+  const h = d.getHours() + d.getMinutes() / 60, k = Math.min((h - 6.5) / 1.2, (19 - h) / 1.2);
+  return Math.min(1, Math.max(0, k));
+}
+
 export class Clock {
   /** décalage du mode test ; jamais enregistré */
   offset = 0;

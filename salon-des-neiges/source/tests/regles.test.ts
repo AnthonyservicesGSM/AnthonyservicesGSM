@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { Clock, FINALE, finaleAt, parseTarget, seasonDay, seasonProgress, seasonStart, split, toLocalInput, DEFAULT_TARGET } from '../src/core/clock.ts';
+import { Clock, FINALE, finaleAt, parseTarget, seasonDay, seasonProgress, seasonStart, split, toLocalInput, DEFAULT_TARGET, sunlight } from '../src/core/clock.ts';
 import { cleanName, sanitizeSettings } from '../src/core/store.ts';
 import { cleanText, makeBackup, readBackup, sanitizeWishes, SLOTS, WISH_MAX } from '../src/core/wishes.ts';
 import { CLOSE_AT, OPEN_AT, Proximity, type Interactable } from '../src/core/proximity.ts';
@@ -10,7 +10,6 @@ import { DEFAULT_LOOK, GENDERS, HIDE_ORDER, SKINS, SLOTS_OF, sanitizeLook, textu
 
 import { distanceTo, FOOTPRINTS, TREE } from '../src/world/layout.ts';
 import { FAMILIES, shownOn, slots } from '../src/tree/tree.ts';
-import { HAS_2K, MATERIALS } from '../src/world/materials-data.ts';
 import { checkPlan } from '../tools/plan-check.ts';
 
 const T = parseTarget(DEFAULT_TARGET);
@@ -21,6 +20,11 @@ test('la cible est minuit heure locale, le 1er janvier 2027', () => {
   assert.equal(toLocalInput(T), DEFAULT_TARGET);
   assert.ok(Number.isNaN(parseTarget('2027-02-31T00:00')));
   assert.ok(Number.isNaN(parseTarget('demain')));
+});
+test('dehors : jour à midi, nuit à minuit, jamais entre les deux d’un coup', () => {
+  const at = (h: number, m = 0) => sunlight(new Date(2026, 11, 25, h, m));
+  assert.equal(at(12), 1); assert.equal(at(0), 0); assert.equal(at(23, 59), 0);
+  for (let m = 1; m < 1440; m++) assert.ok(Math.abs(at(0, m) - at(0, m - 1)) < 0.02);
 });
 test('le temps restant est exact et tombe à zéro à l’heure dite', () => {
   assert.deepEqual(split(T - 1, T), { total: 1, days: 0, hours: 0, minutes: 0, seconds: 1 });
@@ -137,11 +141,10 @@ test('sapin : chaque emplacement de carte est accessible, décorations du 1er au
   for (let d = 1; d <= 31; d++) assert.ok(shownOn(d) > shownOn(d - 1), `jour ${d} : au moins une nouvelle décoration`);
   assert.equal(shownOn(31), all);
 });
-test('fichiers : chaque texture utilisée existe', () => {
+test('fichiers : le décor est complet, sans rien de l’ancien style', () => {
   const at = (p: string) => existsSync(new URL(`../../media/${p}`, import.meta.url));
-  for (const f of ['house.glb', 'avatar/femme.glb', 'avatar/homme.glb', 'light.webp', 'anchors.json', 'env/interior.hdr', 'env/night.webp', 'basis/basis_transcoder.wasm', 'tex/1k/twig_diff.ktx2', 'tex/1k/snow_diff.ktx2', 'tex/1k/snow_nor.ktx2']) assert.ok(at(f), f);
-  for (const [k, m] of Object.entries(MATERIALS)) for (const kind of m.maps ?? []) assert.ok(at(`tex/1k/${m.tex}_${kind}.ktx2`), `${k} ${kind}`);
-  for (const t of HAS_2K) assert.ok(at(`tex/2k/${t.endsWith('_diff') ? t : `${t}_diff`}.ktx2`), t);
+  for (const f of ['house.glb', 'avatar/femme.glb', 'avatar/homme.glb', 'light.webp', 'basis/basis_transcoder.wasm']) assert.ok(at(f), f);
+  for (const f of ['tex', 'env', 'anchors.json']) assert.ok(!at(f), `${f} devrait avoir disparu`);
 });
 
 
@@ -160,7 +163,7 @@ test('garde-robe : tous les choix ont leur fichier, et 3 options partout', () =>
 test('les données de la partie 1 passent à la version 2 sans perte', () => {
   const v1 = { version: 1, name: 'Awa', quality: 'moyen', volume: 0.3, muted: true, target: '2026-12-31T23:00:00', sensitivity: 1.5, mini: false, train: false };
   const now = sanitizeSettings(v1);
-  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, look: undefined });
+  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, wide: true, look: undefined });
   assert.equal(now.look, null, 'le visiteur choisira son avatar');
   const wish = { id: 'a', text: 'La santé', color: 1, slot: 3, at: 5 };
   const old = readBackup(JSON.stringify({ app: 'salon-des-neiges', version: 1, exportedAt: '', settings: v1, wishes: [wish] }));

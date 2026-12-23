@@ -28,7 +28,7 @@ export class Train {
 
   constructor() {
     probeAt({ x: TRAIN.x + 1, y: 0.2, z: TRAIN.z + 1 }, this.probe);
-    const G = 0x1f5a41, B = 0x17181b, O = 0xd9a441, R = 0x9c1c24, C = 0xeadfc6;
+    const G = 0x0b3cf5, B = 0x23253a, O = 0xffc94a, R = 0xe23b3b, C = 0xffffff;
     // avant = +X
     const loco = new Kit().add(box(0.24, 0.018, 0.078), B, 0, 0.062, 0).add(cyl(0.036, 0.135).rotateZ(Math.PI / 2), G, 0.035, 0.11, 0)
       .add(cyl(0.037, 0.02).rotateZ(Math.PI / 2), B, 0.108, 0.11, 0).add(cyl(0.02, 0.006).rotateZ(Math.PI / 2), O, 0.121, 0.11, 0);
@@ -41,11 +41,11 @@ export class Train {
     for (let i = 0; i < 12; i++) tender.add(new THREE.IcosahedronGeometry(0.014, 0), 0x0d0d0e, -0.062 + (i % 6) * 0.025, 0.118 + (i % 3) * 0.004, i < 6 ? -0.017 : 0.017);
     const flat = new Kit().add(box(0.2, 0.016, 0.08), B, 0, 0.06, 0).add(box(0.2, 0.034, 0.005), R, 0, 0.085, 0.039).add(box(0.2, 0.034, 0.005), R, 0, 0.085, -0.039)
       .add(box(0.005, 0.034, 0.08), R, 0.098, 0.085, 0).add(box(0.005, 0.034, 0.08), R, -0.098, 0.085, 0);
-    ([[0.052, 0.05, C, R], [-0.01, 0.062, 0x24407a, O], [-0.066, 0.044, G, C]] as const).forEach(([x, s, c, t]) =>
+    ([[0.052, 0.05, C, R], [-0.01, 0.062, 0xff5fa2, O], [-0.066, 0.044, 0x1f8a55, C]] as const).forEach(([x, s, c, t]) =>
       flat.add(box(s, s, s), c, x, 0.069 + s / 2, 0).add(box(s * 1.03, s * 1.03, 0.008), t, x, 0.07 + s / 2, 0).add(box(0.008, s * 1.03, s * 1.03), t, x, 0.07 + s / 2, 0));
-    const coach = new Kit().add(box(0.23, 0.016, 0.08), B, 0, 0.06, 0).add(box(0.22, 0.078, 0.078), R, 0, 0.107, 0).add(box(0.24, 0.01, 0.09), B, 0, 0.151, 0).add(box(0.222, 0.006, 0.0795), O, 0, 0.082, 0);
-    for (let i = 0; i < 5; i++) coach.add(box(0.028, 0.03, 0.0805), 0xffcf86, -0.08 + i * 0.04, 0.12, 0);
-    const mat = probeMat({ vertexColors: true, roughness: 0.32, metalness: 0.15, envMapIntensity: 1.2 }, this.probe);
+    const coach = new Kit().add(box(0.23, 0.016, 0.08), B, 0, 0.06, 0).add(box(0.22, 0.078, 0.078), 0xff5fa2, 0, 0.107, 0).add(box(0.24, 0.01, 0.09), B, 0, 0.151, 0).add(box(0.222, 0.006, 0.0795), O, 0, 0.082, 0);
+    for (let i = 0; i < 5; i++) coach.add(box(0.028, 0.03, 0.0805), 0xfff0c4, -0.08 + i * 0.04, 0.12, 0);
+    const mat = probeMat({ vertexColors: true, roughness: 0.3 }, this.probe);
     for (const k of [loco, tender, flat, coach]) {
       const m = new THREE.Mesh(k.done(), mat);
       m.castShadow = m.receiveShadow = true;
@@ -54,13 +54,13 @@ export class Train {
     }
     ([[0, 0.085, 0.017], [0, 0.03, 0.026], [0, -0.035, 0.026], [0, -0.088, 0.026], [1, 0.05, 0.019], [1, -0.05, 0.019], [2, 0.062, 0.019], [2, -0.062, 0.019], [3, 0.075, 0.019], [3, -0.075, 0.019]] as const)
       .forEach(([c, x, r]) => { for (const z of [-0.043, 0.043]) this.wheelAt.push([c, x, z, r]); });
-    const wheel = new Kit().add(cyl(1, 0.3, 16).rotateX(Math.PI / 2), 0x9c1c24).add(cyl(0.3, 0.42, 8).rotateX(Math.PI / 2), O).add(box(1.7, 0.2, 0.36), O).add(box(0.2, 1.7, 0.36), O).done();
+    const wheel = new Kit().add(cyl(1, 0.3, 16).rotateX(Math.PI / 2), 0xe23b3b).add(cyl(0.3, 0.42, 8).rotateX(Math.PI / 2), O).add(box(1.7, 0.2, 0.36), O).add(box(0.2, 1.7, 0.36), O).done();
     this.wheels = new THREE.InstancedMesh(wheel, mat, this.wheelAt.length);
     this.wheels.frustumCulled = false;
     this.group.add(this.wheels);
     const ring = new THREE.Mesh(new Kit().add(cyl(0.05, 0.016, 28), O, 0, 0.008, 0).add(cyl(0.04, 0.004, 28), B, 0, 0.017, 0).done(), mat);
     ring.position.set(STATION.x, STATION.h, STATION.z);
-    this.button = new THREE.Mesh(new THREE.SphereGeometry(0.036, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1), probeMat({ color: 0xb3161f, emissive: 0xff2a18, emissiveIntensity: 0, roughness: 0.25 }, this.probe));
+    this.button = new THREE.Mesh(new THREE.SphereGeometry(0.036, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1), probeMat({ color: 0xe23b3b, emissive: 0xff2a18, emissiveIntensity: 0, roughness: 0.25 }, this.probe));
     this.button.position.copy(ring.position);
     this.group.add(ring, this.button);
     // fumée
@@ -73,7 +73,7 @@ export class Train {
       uniforms: { uTime: shared.uTime, uSpeed: this.uSpeed, uPx: { value: 800 } }, transparent: true, depthWrite: false,
       vertexShader: `attribute float id; uniform float uTime, uSpeed, uPx; varying float vA; void main() { float t = fract( uTime * .8 + id ); vA = ( 1. - t ) * uSpeed * .22 * smoothstep( 0., .1, t );
         vec4 v = modelViewMatrix * vec4( .085 - t * .3 * uSpeed, .19 + t * .2, sin( id * 40. ) * .02 * t, 1. ); gl_Position = projectionMatrix * v; gl_PointSize = uPx * ( .03 + t * .09 ) / -v.z; }`,
-      fragmentShader: `varying float vA; void main() { float d = length( gl_PointCoord - .5 ); gl_FragColor = vec4( vec3( .8, .74, .68 ), vA * smoothstep( .5, .05, d ) ); }`,
+      fragmentShader: `varying float vA; void main() { float d = length( gl_PointCoord - .5 ); gl_FragColor = vec4( vec3( 1. ), vA * 2.4 * smoothstep( .5, .05, d ) ); }`,
     }));
     this.smoke.frustumCulled = false;
     this.smoke.onBeforeRender = (r) => { (this.smoke.material as THREE.ShaderMaterial).uniforms.uPx.value = r.getDrawingBufferSize(new THREE.Vector2()).y; };

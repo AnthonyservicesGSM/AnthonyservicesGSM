@@ -3,7 +3,7 @@ import { sanitizeSettings, DATA_VERSION, type Settings } from './store.ts';
 
 export const WISH_MAX = 140;
 export const SLOTS = 28;
-export const CARD_COLORS = ['#f4ead6', '#a8323a', '#2f5b45', '#c9a04e', '#2b4470'] as const;
+export const CARD_COLORS = ['#fff0d4', '#e23b3b', '#1f8a55', '#ffc94a', '#0b3cf5', '#ff5fa2'] as const;
 /** slot = -1 : la carte est dans la main du joueur */
 export type Wish = { id: string; text: string; color: number; slot: number; at: number };
 

@@ -2,12 +2,12 @@
 export type Level = 'leger' | 'moyen' | 'ultra';
 export type Profile = {
   dpr: number; msaa: number; shadow: number; taps: number; bloomLevels: number;
-  boughs: number; bulbs: number; snow: number; sparks: number; tex2k: boolean; cube: number;
+  bulbs: number; snow: number; sparks: number; cube: number;
 };
 export const PROFILES: Record<Level, Profile> = {
-  leger: { dpr: 1, msaa: 2, shadow: 1024, taps: 4, bloomLevels: 5, boughs: 300, bulbs: 150, snow: 500, sparks: 150, tex2k: false, cube: 256 },
-  moyen: { dpr: 1.5, msaa: 4, shadow: 1536, taps: 6, bloomLevels: 6, boughs: 460, bulbs: 240, snow: 1100, sparks: 210, tex2k: false, cube: 384 },
-  ultra: { dpr: 2.5, msaa: 4, shadow: 2048, taps: 10, bloomLevels: 7, boughs: 640, bulbs: 320, snow: 2200, sparks: 280, tex2k: true, cube: 512 },
+  leger: { dpr: 1, msaa: 2, shadow: 1024, taps: 4, bloomLevels: 5, bulbs: 150, snow: 500, sparks: 150, cube: 256 },
+  moyen: { dpr: 1.5, msaa: 4, shadow: 1536, taps: 6, bloomLevels: 6, bulbs: 240, snow: 1100, sparks: 210, cube: 384 },
+  ultra: { dpr: 2.5, msaa: 4, shadow: 2048, taps: 10, bloomLevels: 7, bulbs: 320, snow: 2200, sparks: 280, cube: 512 },
 };
 export type Device = { gpu: string; cores: number; memory: number; touch: boolean; short: number };
 export function detect(d: Device): Level {

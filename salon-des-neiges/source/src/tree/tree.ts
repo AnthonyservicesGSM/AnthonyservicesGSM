@@ -9,18 +9,18 @@ import { firGeometry, treeRadius } from './foliage.ts';
 import { Kit, rng } from './kit.ts';
 
 /* -------------------------------------------------- calendrier des décorations */
-export type Shape = 'ball' | 'cone' | 'cane' | 'straw' | 'bell' | 'flake' | 'bow';
+export type Shape = 'ball' | 'drop' | 'cane' | 'star' | 'stripe' | 'flake' | 'bow';
 export type Family = { name: string; shape: Shape; color?: number; from: number; to: number; count: number };
 export const FAMILIES: Family[] = [
-  { name: 'Boules rouges', shape: 'ball', color: 0x9c1420, from: 1, to: 4, count: 16 },
-  { name: 'Pommes de pin', shape: 'cone', from: 5, to: 7, count: 10 },
-  { name: 'Boules dorées', shape: 'ball', color: 0xd9a03a, from: 8, to: 11, count: 16 },
+  { name: 'Boules rouges', shape: 'ball', color: 0xe23b3b, from: 1, to: 4, count: 16 },
+  { name: 'Gouttes bleu ciel', shape: 'drop', color: 0x7fc4ff, from: 5, to: 7, count: 10 },
+  { name: 'Boules dorées', shape: 'ball', color: 0xffc94a, from: 8, to: 11, count: 16 },
   { name: 'Sucres d’orge', shape: 'cane', from: 12, to: 14, count: 11 },
-  { name: 'Étoiles de paille', shape: 'straw', from: 15, to: 18, count: 12 },
-  { name: 'Boules bleu nuit', shape: 'ball', color: 0x16306a, from: 19, to: 21, count: 12 },
-  { name: 'Clochettes', shape: 'bell', from: 22, to: 25, count: 9 },
-  { name: 'Flocons d’argent', shape: 'flake', from: 26, to: 28, count: 10 },
-  { name: 'Nœuds de velours', shape: 'bow', from: 29, to: 31, count: 9 },
+  { name: 'Étoiles roses', shape: 'star', color: 0xff5fa2, from: 15, to: 18, count: 12 },
+  { name: 'Boules bleu vif', shape: 'ball', color: 0x0b3cf5, from: 19, to: 21, count: 12 },
+  { name: 'Boules rayées', shape: 'stripe', from: 22, to: 25, count: 9 },
+  { name: 'Flocons blancs', shape: 'flake', from: 26, to: 28, count: 10 },
+  { name: 'Nœuds roses', shape: 'bow', from: 29, to: 31, count: 9 },
 ];
 /** Posées par le final seulement. */
 export const LAST = 20;
@@ -42,47 +42,47 @@ type Item = { shape: Shape; day: number; pos: THREE.Vector3; angle: number; scal
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 function shapes(): Record<Shape, THREE.BufferGeometry> {
-  const gold = 0xd9a441;
-  const cap = (k: Kit) => k.add(new THREE.CylinderGeometry(0.011, 0.012, 0.014, 8), gold, 0, -0.012, 0).add(new THREE.TorusGeometry(0.007, 0.0016, 4, 8), gold, 0, 0, 0);
-  const cone = new Kit();
-  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) {
-    const t = j / 6, r = 0.031 * Math.sin(Math.PI * (0.2 + t * 0.72)), a = ((i + (j % 2) / 2) / 7) * Math.PI * 2;
-    const g = new THREE.ConeGeometry(0.014, 0.026, 4).scale(1, 1, 0.45).rotateX(1.9).translate(0, 0, r).rotateY(a);
-    cone.add(g, j % 2 ? 0x6b4326 : 0x7c5131, 0, -0.02 - t * 0.08, 0);
-  }
-  cone.add(new THREE.SphereGeometry(0.022, 8, 6).scale(1, 2, 1), 0x3a2415, 0, -0.055, 0);
+  const gold = 0xffc94a, S = 1.5; // décorations un peu surdimensionnées, lisibles de loin
+  const cap = (k: Kit) => k.add(new THREE.CylinderGeometry(0.011, 0.013, 0.014, 10), gold, 0, -0.012, 0).add(new THREE.TorusGeometry(0.007, 0.002, 5, 10), gold, 0, 0, 0);
+  const drop = cap(new Kit()).add(new THREE.LatheGeometry(new THREE.SplineCurve([[0.001, -0.016], [0.011, -0.03], [0.033, -0.072], [0.03, -0.1], [0.001, -0.118]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(14).reverse(), 18), 0xffffff);
   const cane = new Kit();
   const path = new THREE.CurvePath<THREE.Vector3>();
   path.add(new THREE.LineCurve3(V(0, -0.14, 0), V(0, -0.03, 0)));
   path.add(new THREE.CubicBezierCurve3(V(0, -0.03, 0), V(0, 0.012, 0), V(0.046, 0.012, 0), V(0.046, -0.03, 0)));
-  for (let i = 0; i < 16; i++) {
-    const a = path.getPointAt(i / 16), b = path.getPointAt((i + 1) / 16), d = b.clone().sub(a);
-    const g = new THREE.CylinderGeometry(0.0075, 0.0075, d.length() * 1.12, 7, 1, i !== 15);
+  for (let i = 0; i < 14; i++) {
+    const a = path.getPointAt(i / 14), b = path.getPointAt((i + 1) / 14), d = b.clone().sub(a);
+    const g = new THREE.CylinderGeometry(0.0095, 0.0095, d.length() * 1.12, 8, 1, i > 0 && i < 13);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
-    cane.add(g, i % 2 ? 0xb01824 : 0xf3ece0, (a.x + b.x) / 2, (a.y + b.y) / 2, 0);
+    cane.add(g, i % 2 ? 0xe23b3b : 0xffffff, (a.x + b.x) / 2, (a.y + b.y) / 2, 0);
   }
-  const straw = new Kit();
-  for (let i = 0; i < 6; i++) straw.add(new THREE.BoxGeometry(0.12, 0.006, 0.003).rotateZ((i / 6) * Math.PI), 0xd8b468, 0, -0.065, (i - 3) * 0.0012);
-  straw.add(new THREE.TorusGeometry(0.022, 0.003, 4, 14), 0xa8232c, 0, -0.065, 0);
-  const bell = new Kit().add(new THREE.LatheGeometry([[0.001, 0], [0.014, -0.002], [0.02, -0.014], [0.023, -0.035], [0.034, -0.056], [0.038, -0.06], [0.033, -0.059], [0.02, -0.036]].map(([x, y]) => new THREE.Vector2(x, y)), 16), gold, 0, -0.012, 0)
-    .add(new THREE.SphereGeometry(0.009, 8, 6), 0x8a6420, 0, -0.072, 0).add(new THREE.TorusGeometry(0.007, 0.002, 4, 8), gold, 0, -0.005, 0);
+  const star = cap(new Kit());
+  {
+    const P: number[] = [], at = (k: number) => { const a = (k / 10) * Math.PI * 2 + Math.PI / 2, R = k % 2 ? 0.026 : 0.056; return [Math.cos(a) * R, Math.sin(a) * R, 0]; };
+    for (let i = 0; i < 10; i++) P.push(...at(i), ...at(i + 1), 0, 0, 0.02, ...at(i + 1), ...at(i), 0, 0, -0.02);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((P.length / 3) * 2), 2)); g.computeVertexNormals();
+    star.add(g, 0xffffff, 0, -0.064, 0);
+  }
+  const stripe = cap(new Kit());
+  for (let i = 0; i < 5; i++) stripe.add(new THREE.SphereGeometry(0.043, 18, 3, 0, Math.PI * 2, (i / 5) * Math.PI, Math.PI / 5), [0xff5fa2, 0xffffff, 0x0b3cf5, 0xffffff, 0xff5fa2][i], 0, -0.058, 0);
   const flake = new Kit();
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    const arm = (len: number, off: number, rot: number) => new THREE.BoxGeometry(0.0055, len, 0.004).translate(0, len / 2, 0).rotateZ(rot).translate(0, off, 0).rotateZ(a);
-    flake.add(arm(0.062, 0, 0), 0xe8eef5, 0, -0.07, 0);
-    for (const s of [-1, 1]) flake.add(arm(0.021, 0.024, s * 0.95), 0xe8eef5, 0, -0.07, 0).add(arm(0.014, 0.042, s * 0.95), 0xe8eef5, 0, -0.07, 0);
+    const arm = (len: number, off: number, rot: number) => new THREE.BoxGeometry(0.008, len, 0.006).translate(0, len / 2, 0).rotateZ(rot).translate(0, off, 0).rotateZ(a);
+    flake.add(arm(0.062, 0, 0), 0xffffff, 0, -0.07, 0);
+    for (const s of [-1, 1]) flake.add(arm(0.022, 0.03, s * 0.95), 0xffffff, 0, -0.07, 0);
   }
   const bow = new Kit();
   for (const s of [-1, 1]) {
-    bow.add(new THREE.TorusGeometry(0.026, 0.011, 6, 14).scale(1.25, 0.8, 0.8), 0x8f1522, s * 0.034, 0, 0);
-    bow.add(new THREE.BoxGeometry(0.018, 0.085, 0.004).rotateZ(s * 0.32), 0x7c101c, s * 0.02, -0.052, 0);
+    bow.add(new THREE.TorusGeometry(0.026, 0.012, 7, 16).scale(1.25, 0.8, 0.8), 0xff5fa2, s * 0.034, 0, 0);
+    bow.add(new THREE.BoxGeometry(0.02, 0.085, 0.006).rotateZ(s * 0.32), 0xe8438a, s * 0.02, -0.052, 0);
   }
-  bow.add(new THREE.SphereGeometry(0.013, 10, 8), 0xa81c2b);
-  return {
-    ball: cap(new Kit()).add(new THREE.SphereGeometry(0.043, 18, 13), 0xffffff, 0, -0.058, 0).done(),
-    cone: cone.done(), cane: cane.done(), straw: straw.done(), bell: bell.done(), flake: flake.done(), bow: bow.done(),
+  bow.add(new THREE.SphereGeometry(0.014, 10, 8), 0xffffff);
+  const all = {
+    ball: cap(new Kit()).add(new THREE.SphereGeometry(0.043, 20, 14), 0xffffff, 0, -0.058, 0).done(),
+    drop: drop.done(), cane: cane.done(), star: star.done(), stripe: stripe.done(), flake: flake.done(), bow: bow.done(),
   };
+  for (const g of Object.values(all)) g.scale(S, S, S);
+  return all;
 }
 
 export class Tree {
@@ -102,10 +102,10 @@ export class Tree {
   private base = { up: new THREE.Color(), down: new THREE.Color() };
   private state = '';
 
-  constructor(q: Profile, twig: THREE.Texture, glowTex: THREE.Texture) {
+  constructor(q: Profile, glowTex: THREE.Texture) {
     probeAt({ x: TREE.x, y: 1.9, z: TREE.z }, this.probe);
     this.base.up.copy(this.probe.up.value); this.base.down.copy(this.probe.down.value);
-    const needles = new THREE.Mesh(firGeometry(q.boughs), foliageMaterial(twig, this.probe, { uGlow: this.uGlow }));
+    const needles = new THREE.Mesh(firGeometry(), foliageMaterial(this.probe, { uGlow: this.uGlow }));
     needles.position.set(TREE.x, 0, TREE.z);
     needles.castShadow = needles.receiveShadow = true;
     this.group.add(needles);
@@ -114,8 +114,7 @@ export class Tree {
     // décorations
     const geo = shapes();
     const mats: Record<Shape, THREE.MeshStandardMaterialParameters> = {
-      ball: { roughness: 0.16, metalness: 0.75 }, cone: { roughness: 0.85 }, cane: { roughness: 0.25 }, straw: { roughness: 0.8 },
-      bell: { roughness: 0.25, metalness: 1 }, flake: { roughness: 0.3, metalness: 0.6 }, bow: { roughness: 0.9 },
+      ball: { roughness: 0.18 }, drop: { roughness: 0.18 }, cane: { roughness: 0.3 }, star: { roughness: 0.4 }, stripe: { roughness: 0.2 }, flake: { roughness: 0.6 }, bow: { roughness: 0.8 },
     };
     for (const s of Object.keys(geo) as Shape[]) {
       const list = this.items.filter((i) => i.shape === s);
@@ -138,10 +137,10 @@ export class Tree {
     bg.setAttribute('rank', new THREE.BufferAttribute(rank, 2));
     this.bulbs = new THREE.Points(bg, new THREE.ShaderMaterial({
       uniforms: { uTime: shared.uTime, uLit: this.uLit, uPx: this.uPx }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec2 rank; uniform float uTime, uLit, uPx; varying float vL;
-        void main() { vL = step( rank.x, uLit ) * ( .78 + .22 * sin( uTime * ( .7 + rank.y ) + rank.y * 40. ) ); vec4 v = modelViewMatrix * vec4( position, 1. ); v.z += .05; gl_Position = projectionMatrix * v; gl_PointSize = clamp( uPx * .14 / -v.z, 6., 90. ); }`,
-      fragmentShader: `varying float vL; void main() { if ( vL < .01 ) discard; float d = length( gl_PointCoord - .5 ) * 2.; float core = smoothstep( .15, .05, d ), h = max( 0., exp( -d * 5.5 ) - .004 );
-        gl_FragColor = vec4( ( vec3( 1., .86, .6 ) * core * 5. + vec3( 1., .58, .22 ) * h * .8 ) * vL, 1. ); }`,
+      vertexShader: `attribute vec2 rank; uniform float uTime, uLit, uPx; varying float vL; varying vec3 vC;
+        void main() { float h = fract( rank.y * 7. ) * 4.; vC = h < 1.4 ? vec3( 1., .88, .62 ) : h < 2.2 ? vec3( 1., .5, .72 ) : h < 3. ? vec3( .5, .68, 1. ) : vec3( 1., .74, .3 ); vL = step( rank.x, uLit ) * ( .78 + .22 * sin( uTime * ( .7 + rank.y ) + rank.y * 40. ) ); vec4 v = modelViewMatrix * vec4( position, 1. ); v.z += .05; gl_Position = projectionMatrix * v; gl_PointSize = clamp( uPx * .14 / -v.z, 6., 90. ); }`,
+      fragmentShader: `varying float vL; varying vec3 vC; void main() { if ( vL < .01 ) discard; float d = length( gl_PointCoord - .5 ) * 2.; float core = smoothstep( .15, .05, d ), h = max( 0., exp( -d * 5.5 ) - .004 );
+        gl_FragColor = vec4( ( vC * core * 3.4 + vC * h * .7 ) * vL, 1. ); }`,
     }));
     this.bulbs.onBeforeRender = (rd) => { this.uPx.value = rd.getDrawingBufferSize(new THREE.Vector2()).y; };
     this.bulbs.renderOrder = 7;
@@ -149,12 +148,12 @@ export class Tree {
     // étoile à facettes
     const sg = new THREE.BufferGeometry(), P: number[] = [];
     for (let i = 0; i < 10; i++) {
-      const at = (k: number) => { const a = (k / 10) * Math.PI * 2 + Math.PI / 2, R = k % 2 ? 0.066 : 0.165; return [Math.cos(a) * R, Math.sin(a) * R, 0]; };
-      P.push(...at(i), ...at(i + 1), 0, 0, 0.045, ...at(i + 1), ...at(i), 0, 0, -0.045);
+      const at = (k: number) => { const a = (k / 10) * Math.PI * 2 + Math.PI / 2, R = k % 2 ? 0.092 : 0.2; return [Math.cos(a) * R, Math.sin(a) * R, 0]; };
+      P.push(...at(i), ...at(i + 1), 0, 0, 0.065, ...at(i + 1), ...at(i), 0, 0, -0.065);
     }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     sg.computeVertexNormals();
-    this.star = new THREE.Mesh(sg, probeMat({ color: 0xe0a93e, metalness: 1, roughness: 0.28, emissive: 0xffc05a, emissiveIntensity: 0, envMapIntensity: 1.4 }, this.probe));
+    this.star = new THREE.Mesh(sg, probeMat({ color: 0xffc94a, roughness: 0.35, emissive: 0xffc94a, emissiveIntensity: 0 }, this.probe));
     this.star.position.set(TREE.x, TREE.h + 0.14, TREE.z);
     this.star.rotation.y = 0.7;
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffb450, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
@@ -168,7 +167,7 @@ export class Tree {
     this.cards.frustumCulled = false;
     this.cards.count = 0;
     this.cards.receiveShadow = true;
-    this.marker = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.112, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.7), transparent: true, side: THREE.DoubleSide, depthTest: false }));
+    this.marker = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.112, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.5, 1.2), transparent: true, side: THREE.DoubleSide, depthTest: false }));
     this.marker.visible = false;
     this.marker.renderOrder = 9;
     this.group.add(this.cards, this.marker);
@@ -181,7 +180,7 @@ export class Tree {
     const one = () => {
       let best = V(0, 0, 0), ba = 0, bd = -1;
       for (let k = 0; k < 24; k++) {
-        const y = 3.95 - 3.2 * Math.sqrt(r()), a = r() * Math.PI * 2, R = treeRadius(y) * 0.97 + 0.02;
+        const y = 3.95 - 3.2 * Math.sqrt(r()), a = r() * Math.PI * 2, R = treeRadius(y) * 0.98 + 0.05;
         const p = V(TREE.x + Math.cos(a) * R, y, TREE.z + Math.sin(a) * R);
         const d = put.reduce((m, q) => Math.min(m, q.distanceTo(p)), 9) * (y > 3 ? 1.15 : 1);
         if (d > bd) { bd = d; best = p; ba = a; }
@@ -192,7 +191,7 @@ export class Tree {
     const push = (shape: Shape, day: number, color: number) => this.items.push({ ...one(), shape, day, scale: 0.9 + r() * 0.4, color: new THREE.Color(color), index: 0, roll: (r() - 0.5) * 0.3 });
     // le mélange évite qu'une famille occupe une seule zone
     for (const f of FAMILIES) for (let j = 0; j < f.count; j++) push(f.shape, unlockDay(f, j), f.color ?? 0xffffff);
-    for (let j = 0; j < LAST; j++) push(j % 3 === 2 ? 'flake' : 'ball', SEASON_DAYS + 1, j % 3 === 2 ? 0xffffff : j % 3 ? 0xe8dcc8 : 0xd9a03a);
+    for (let j = 0; j < LAST; j++) push(j % 3 === 2 ? 'flake' : 'ball', SEASON_DAYS + 1, j % 3 === 2 ? 0xffffff : j % 3 ? 0xffffff : 0xffc94a);
   }
 
   /** day : jour de saison ; f : état du final */
@@ -253,17 +252,14 @@ export class Tree {
   }
 }
 
-export function foliageMaterial(twig: THREE.Texture, probe: ReturnType<typeof makeProbe>, uniforms: Record<string, THREE.IUniform>) {
-  const mat = patch(new THREE.MeshStandardMaterial({ map: twig, alphaTest: 0.4, vertexColors: true, roughness: 0.78, side: THREE.DoubleSide, envMapIntensity: 0.5, color: 0xc4d6b0 }), probe, {
-    uniforms: { uGlow: { value: 0 }, ...uniforms }, head: 'uniform float uGlow;', translucent: 0.12,
-    tint: 'diffuseColor.rgb = pow( diffuseColor.rgb, vec3( 1.12 ) ) * vec3( .92, 1.05, .9 );',
-  });
+export function foliageMaterial(probe: ReturnType<typeof makeProbe>, uniforms: Record<string, THREE.IUniform>) {
+  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, envMapIntensity: 0.2 }), probe, { uniforms: { uGlow: { value: 0 }, ...uniforms }, head: 'uniform float uGlow;' });
   const base = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
     base.call(mat, s, r);
     s.fragmentShader = s.fragmentShader
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;')
-      .replace('irradiance += baked;', 'baked += vec3( 1., .55, .22 ) * uGlow; irradiance += baked;');
+      .replace('irradiance += baked;', 'baked += vec3( 1., .8, .45 ) * uGlow; irradiance += baked;');
   };
   const key = mat.customProgramCacheKey;
   mat.customProgramCacheKey = () => `fir${key.call(mat)}`;
@@ -272,7 +268,7 @@ export function foliageMaterial(twig: THREE.Texture, probe: ReturnType<typeof ma
 /** Carte : 13 x 18 cm, accrochée par un ruban ; origine en haut du ruban. */
 export function cardGeometry() {
   return new Kit().add(new THREE.BoxGeometry(0.13, 0.18, 0.004), 0xffffff, 0, -0.135, 0)
-    .add(new THREE.TorusGeometry(0.018, 0.0022, 4, 12).scale(0.6, 1.3, 1), 0xd9a441, 0, -0.022, 0).done();
+    .add(new THREE.TorusGeometry(0.018, 0.0022, 4, 12).scale(0.6, 1.3, 1), 0xffc94a, 0, -0.022, 0).done();
 }
 let cardTex: THREE.CanvasTexture | null = null;
 export function cardMaterial(probe: ReturnType<typeof makeProbe>) {
@@ -280,10 +276,10 @@ export function cardMaterial(probe: ReturnType<typeof makeProbe>) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 176;
     const g = c.getContext('2d')!;
     g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 176);
-    g.strokeStyle = 'rgba(70,50,20,.55)'; g.lineWidth = 2; g.strokeRect(9, 9, 110, 158);
-    g.strokeStyle = 'rgba(40,30,20,.6)'; g.lineWidth = 2.6; g.lineCap = 'round';
+    g.strokeStyle = 'rgba(20,24,58,.35)'; g.lineWidth = 2; g.strokeRect(9, 9, 110, 158);
+    g.strokeStyle = 'rgba(20,24,58,.55)'; g.lineWidth = 2.6; g.lineCap = 'round';
     for (let i = 0; i < 6; i++) { g.beginPath(); for (let x = 24; x < (i === 5 ? 70 : 104); x += 5) g.lineTo(x, 52 + i * 18 + Math.sin(x * 0.9 + i * 2) * 2.4); g.stroke(); }
-    g.beginPath(); g.arc(64, 26, 6, 0, 7); g.fillStyle = 'rgba(120,80,20,.6)'; g.fill();
+    g.beginPath(); g.arc(64, 26, 6, 0, 7); g.fillStyle = 'rgba(20,24,58,.5)'; g.fill();
     cardTex = new THREE.CanvasTexture(c); cardTex.colorSpace = THREE.SRGBColorSpace;
   }
   return probeMat({ map: cardTex, roughness: 0.85, vertexColors: true }, probe);

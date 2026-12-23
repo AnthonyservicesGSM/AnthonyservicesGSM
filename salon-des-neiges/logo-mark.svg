@@ -1,13 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 120" fill="none" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Le Salon des Neiges">
-  <path d="M8 114V48a40 40 0 0 1 80 0v66" stroke="#D3A24C" stroke-width="4"/>
-  <path d="M2 114h92" stroke="#D3A24C" stroke-width="4"/>
-  <g stroke="#F3EAD8" stroke-width="4.4">
-    <path d="M48 46v56"/>
-    <path d="M48 52 36.5 61.5M48 52l11.5 9.5"/>
-    <path d="M48 66 30.5 80M48 66l17.5 14"/>
-    <path d="M48 80 24.5 98.5M48 80l23.5 18.5"/>
-  </g>
-  <g stroke="#D3A24C" stroke-width="3">
-    <path d="M48 20v20M39.3 25l17.4 10M56.7 25 39.3 35"/>
-  </g>
+  <path d="M8 114V48a40 40 0 0 1 80 0v66z" fill="#0B3CF5"/>
+  <circle cx="68" cy="42" r="8" fill="#FFC94A"/>
+  <path d="M48 36 70 66H60L76 92H20L36 66H26Z" fill="#fff"/>
+  <path d="M48 92v13" stroke="#FF5FA2" stroke-width="8" stroke-linecap="butt"/>
+  <path d="M8 114c18-13 32-8 42-4s22 4 38-5v9z" fill="#EDEAF6"/>
+  <g fill="#FF5FA2"><circle cx="43" cy="62" r="3.6"/><circle cx="56" cy="80" r="3.6"/></g><circle cx="37" cy="82" r="3.6" fill="#E23B3B"/><circle cx="24" cy="50" r="2.6" fill="#fff"/><circle cx="31" cy="34" r="2" fill="#fff"/>
 </svg>

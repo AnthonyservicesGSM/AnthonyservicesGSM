@@ -1,6 +1,6 @@
 # Le Salon des Neiges
 
-Un salon de Noël en 3D : le feu, le sapin qui se décore chaque jour, vos vœux et le compte à rebours jusqu'au 1er janvier 2027.
+Un salon de Noël en 3D, moderne, blanc et coloré, en style dessin animé : le feu, le sapin qui se décore chaque jour, vos vœux et le compte à rebours jusqu'au 1er janvier 2027.
 
 **Adresse du site : https://anthonyservicesgsm.github.io/AnthonyservicesGSM/salon-des-neiges/**
 
@@ -26,7 +26,13 @@ Approchez-vous d'un objet : son panneau s'ouvre tout seul. Il se ferme avec la c
 Ajoutez `?test=1` à la fin de l'adresse :
 https://anthonyservicesgsm.github.io/AnthonyservicesGSM/salon-des-neiges/?test=1
 
-Un petit panneau apparaît. « −15 s » vous place 15 secondes avant minuit ; « Vraie heure » revient à la normale ; Prendre, Poser, Boire et Caresser montrent les gestes de l'avatar. Les vœux écrits pendant le test sont conservés.
+Un petit panneau apparaît. « −15 s » vous place 15 secondes avant minuit ; « Midi » et « Soir » changent la lumière dehors ; « Vraie heure » revient à la normale ; Prendre, Poser, Boire et Caresser montrent les gestes de l'avatar. Les vœux écrits pendant le test sont conservés.
+
+## Le jour et la nuit
+
+Dehors, il fait jour de 7 h à 18 h environ et nuit le reste du temps, selon l'heure de l'appareil. La pièce reste claire dans les deux cas.
+
+Trop large pour vous ? Réglages, Image, décochez « Vue grand-angle ».
 
 ## Où sont gardés les vœux
 
@@ -66,7 +72,7 @@ Le site change une à deux minutes plus tard. Si l'ancienne version reste affich
 ```text
 salon-des-neiges/
   index.html, app/         le site construit (ne pas modifier à la main)
-  media/                   objets 3D, textures, lumière
+  media/                   objets 3D, avatars, lumière
   CREDITS.md               liste des ressources et licences
   source/
     src/main.ts            démarrage
@@ -82,7 +88,7 @@ salon-des-neiges/
     docs/plan.svg          plan vu de dessus
 ```
 
-Pour déplacer un meuble, tout part de `src/world/layout.ts` : les collisions et les panneaux suivent. L'objet 3D et la lumière, eux, sont déjà calculés dans `media/`. Il faut les refaire avec `npm run assets:sources` (environ 700 Mo) puis `npm run assets:house` (environ 10 minutes).
+Pour déplacer un meuble, tout part de `src/world/layout.ts` : les collisions et les panneaux suivent. L'objet 3D et la lumière, eux, sont déjà calculés dans `media/`. Il faut les refaire avec `npm run assets:house` (environ 5 minutes ; ajoutez `-- --fast` pour un aperçu). Les meubles sont dessinés dans `tools/furniture.ts`, les couleurs aussi.
 
 ## Pour les parties 2 et 3
 
