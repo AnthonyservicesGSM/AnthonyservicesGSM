@@ -20,10 +20,13 @@ export const TREE = { x: -3.5, z: -2.5, h: 4.2, r: 1.2 } as const;
 export const TRAIN = { x: -3.5, z: -2.5, r: 1.6 } as const;
 /** Petit poste de commande du train (bouton marche/arrêt). */
 export const STATION = { x: -2.12, z: -1.12, h: 0.86 } as const;
-export const FIREPLACE = { z: 1.0, w: 2.2, d: 0.6, mantel: 1.3, breast: 0.5 } as const;
+/** Cheminée blanche : volume plein, foyer horizontal vitré (z0..z1, y0..y1) et banc saillant. */
+export const FIREPLACE = { z: 1.0, w: 2.2, d: 0.6, breast: 0.5, hearth: { z0: 0.12, z1: 1.88, y0: 0.44, y1: 0.98 }, bench: 0.34 } as const;
 export const COUNTDOWN = { x: SALON.x0 + FIREPLACE.breast, y: 2.7, z: 1.0, size: 1.6 } as const;
-export const SOFA = { x: -1.8, z: 1.2, w: 1.0, d: 2.6, h: 1.0, seat: 0.5 } as const;
-export const TABLE = { x: -3.4, z: 1.2, w: 0.7, d: 1.2, h: 0.45 } as const;
+export const SOFA = { x: -1.8, z: 1.2, w: 1.0, d: 2.6, h: 0.86, seat: 0.48 } as const;
+export const TABLE = { x: -3.4, z: 1.2, w: 0.7, d: 1.2, h: 0.42 } as const;
+/** Grand tapis rond du coin salon, et le petit du coin lecture. */
+export const RUGS = [{ x: -3.1, z: 1.2, r: 1.85 }, { x: 3.35, z: -2.95, r: 1.05 }] as const;
 export const PLAQUE = { x: 1.05, y: 1.5, z: SALON.z1 } as const;
 
 export type Footprint = {
@@ -53,12 +56,13 @@ export const FOOTPRINTS: Footprint[] = [
   { id: 'train', label: 'Train', shape: 'cyl', x: TRAIN.x, z: TRAIN.z, w: TRAIN.r * 2 + 0.2, d: TRAIN.r * 2 + 0.2, h: 0.2, solid: false, under: true },
   { id: 'station', label: 'Poste du train', shape: 'cyl', x: STATION.x, z: STATION.z, w: 0.26, d: 0.26, h: STATION.h, solid: true },
   { id: 'fireplace', label: 'Cheminée', shape: 'box', x: SALON.x0 + FIREPLACE.d / 2, z: FIREPLACE.z, w: FIREPLACE.d, d: FIREPLACE.w, h: SALON.h, solid: true, camera: true },
-  { id: 'guard', label: 'Pare-feu', shape: 'box', x: -5.24, z: 1.0, w: 0.26, d: 1.3, h: 0.72, solid: true },
   { id: 'sofa', label: 'Canapé', shape: 'box', x: SOFA.x, z: SOFA.z, w: SOFA.w, d: SOFA.d, h: SOFA.h, solid: true },
   { id: 'table', label: 'Table basse', shape: 'box', x: TABLE.x, z: TABLE.z, w: TABLE.w, d: TABLE.d, h: TABLE.h, solid: true },
-  { id: 'logs', label: 'Bûches', shape: 'box', x: -5.68, z: -0.55, w: 0.5, d: 0.6, h: 0.5, solid: true },
+  { id: 'pouf', label: 'Pouf', shape: 'cyl', x: -5.5, z: -0.6, w: 0.52, d: 0.52, h: 0.42, solid: true },
   { id: 'lamp', label: 'Lampadaire', shape: 'cyl', x: -1.8, z: 2.78, w: 0.36, d: 0.36, h: 1.75, solid: true },
-  { id: 'cabinet', label: 'Vaisselier', shape: 'box', x: 5.66, z: -2.6, w: 0.68, d: 2.06, h: 2.3, solid: true, camera: true },
+  { id: 'shelf', label: 'Étagère', shape: 'box', x: 5.76, z: -2.6, w: 0.48, d: 2.4, h: 2.45, solid: true, camera: true },
+  { id: 'armchair', label: 'Fauteuil', shape: 'cyl', x: 3.35, z: -2.95, w: 0.94, d: 0.94, h: 0.95, solid: true },
+  { id: 'side', label: 'Guéridon', shape: 'cyl', x: 4.3, z: -3.35, w: 0.42, d: 0.42, h: 0.5, solid: true },
   { id: 'plant-ne', label: 'Plante', shape: 'cyl', x: 5.4, z: -4.35, w: 0.7, d: 0.7, h: 1.3, solid: true },
   { id: 'plant-sw', label: 'Plante', shape: 'cyl', x: -5.45, z: 4.4, w: 0.7, d: 0.7, h: 1.3, solid: true },
   { id: 'cat', label: 'Panier du chat', shape: 'cyl', x: -4.8, z: 2.9, w: 0.6, d: 0.6, h: 0.3, solid: false, reserved: true },

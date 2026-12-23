@@ -5,7 +5,7 @@ import type { Physics } from '../core/physics.ts';
 const DIST = 3.5, HEIGHT = 1.8, FOCUS = 1.42, BLEND = 0.6;
 export type Shot = { pos: [number, number, number]; look: [number, number, number]; drift?: [number, number, number] };
 export class FollowCamera {
-  camera = new THREE.PerspectiveCamera(50, 1, 0.08, 90);
+  camera = new THREE.PerspectiveCamera(50, 1, 0.1, 90);
   /** cap du regard (0 = nord, -Z) */
   yaw = 0;
   pitch = Math.asin((HEIGHT - FOCUS) / DIST);
@@ -23,13 +23,16 @@ export class FollowCamera {
 
   private shift = { x: 0, y: 0 };
   private goal = { x: 0, y: 0 };
+  /** grand-angle doux */
+  wide = true;
   /** décale l'image (en pixels) pour laisser la place à un panneau */
   pan(to: { x: number; y: number } | null) { this.goal = to ?? { x: 0, y: 0 }; }
   resize(w: number, h: number) {
     const a = w / h;
     this.camera.aspect = a;
     // en portrait on ouvre l'angle pour garder la pièce lisible
-    this.camera.fov = a >= 1.3 ? 50 : THREE.MathUtils.lerp(70, 50, Math.max(0, (a - 0.46) / 0.84));
+    const open = this.wide ? 13 : 0;
+    this.camera.fov = open + (a >= 1.3 ? 50 : THREE.MathUtils.lerp(68, 50, Math.max(0, (a - 0.46) / 0.84)));
     this.camera.updateProjectionMatrix();
   }
   rotate(dx: number, dy: number) {

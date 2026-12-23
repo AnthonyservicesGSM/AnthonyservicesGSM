@@ -1,5 +1,5 @@
 /**
- * Cabine d'essayage de l'accueil : l'avatar tourne devant un halo chaud.
+ * Cabine d'essayage de l'accueil : l'avatar tourne devant un disque coloré, sur fond clair.
  * Elle partage la carte graphique avec le salon, qui se charge pendant ce temps.
  */
 import * as THREE from 'three';
@@ -26,11 +26,11 @@ export class Stage {
 
   constructor(renderer: THREE.WebGLRenderer, dressing: Dressing, place: HTMLElement) {
     this.renderer = renderer; this.dressing = dressing; this.place = place;
-    const key = new THREE.DirectionalLight(0xffe2bd, 2.1), rim = new THREE.DirectionalLight(0x8fb4ff, 1.5);
+    const key = new THREE.DirectionalLight(0xffffff, 1.5), rim = new THREE.DirectionalLight(0xffd3e6, 0.9);
     key.position.set(1.6, 2.6, 3.4); rim.position.set(-2.4, 2.2, -2.6);
     const spot = new THREE.Mesh(new THREE.CircleGeometry(0.75, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, vertexShader: 'varying vec2 v; void main() { v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
-      fragmentShader: 'varying vec2 v; void main() { float r = length( v ); float shade = smoothstep( .42, .0, r ); gl_FragColor = vec4( mix( vec3( .20, .11, .05 ), vec3( .006 ), shade ), smoothstep( 1., .2, r ) ); }',
+      fragmentShader: 'varying vec2 v; void main() { float r = length( v ); float shade = smoothstep( .42, .0, r ); gl_FragColor = vec4( vec3( .10, .09, .30 ), .5 * smoothstep( .75, .1, r ) + .0 * shade ); }',
     }));
     this.scene.add(key, rim, this.spin, spot);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
@@ -38,10 +38,12 @@ export class Stage {
       uniforms: { map: { value: this.rt.texture }, rect: { value: new THREE.Vector4() }, size: { value: new THREE.Vector2() }, on: { value: 0 } },
       vertexShader: 'void main() { gl_Position = vec4( position.xy, 0., 1. ); }',
       fragmentShader: `uniform sampler2D map; uniform vec4 rect; uniform vec2 size; uniform float on;
-        vec3 film( vec3 x ) { x *= 1.05; return clamp( ( x * ( 2.51 * x + .03 ) ) / ( x * ( 2.43 * x + .59 ) + .14 ), 0., 1. ); }
+        vec3 film( vec3 x ) { return x / max( 1., max( x.r, max( x.g, x.b ) ) ); }
         void main() {
           vec2 q = ( gl_FragCoord.xy - rect.xy ) / rect.zw, h = ( gl_FragCoord.xy - rect.xy - rect.zw * vec2( .5, .56 ) ) / rect.w;
-          vec3 back = vec3( 12., 21., 18. ) / 255. + vec3( .20, .115, .05 ) * pow( max( 0., 1. - length( h * vec2( 1.25, 1. ) ) / .62 ), 1.7 );
+          float d = length( h ), w = fwidth( d );
+          vec3 back = mix( vec3( 246., 245., 253. ), mix( vec3( 255., 201., 74. ), vec3( 255., 95., 162. ), smoothstep( .3, -.3, h.y - h.x * .3 ) ), smoothstep( .36 + w, .36 - w, d ) ) / 255.;
+          back = mix( back, vec3( 1. ), smoothstep( .006 + w, .006, abs( d - .4 ) ) );
           vec4 c = q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1. ? vec4( 0. ) : texture2D( map, q ) * on;
           gl_FragColor = vec4( back * ( 1. - c.a ) + pow( film( c.rgb ), vec3( 1. / 2.2 ) ), 1. );
         }`,
@@ -62,7 +64,7 @@ export class Stage {
       this.body = body;
       body.root.position.set(0, 0, 0); body.root.rotation.set(0, 0, 0);
       body.setPose('idle', 0);
-      body.probe.up.value.setRGB(0.95, 0.72, 0.5); body.probe.down.value.setRGB(0.5, 0.33, 0.2);
+      body.probe.up.value.setRGB(2.5, 2.45, 2.5); body.probe.down.value.setRGB(1.7, 1.6, 1.95);
       this.spin.add(body.root);
     }
   }
