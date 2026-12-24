@@ -2,7 +2,7 @@
 export type Key = 'cross' | 'square' | 'circle' | 'triangle';
 /** `short` : le mot écrit dans le bouton rond, 9 lettres au plus */
 export type Action = { key: Key; label: string; short: string; run: () => void };
-export type TipIcon = 'card' | 'tree' | 'train' | 'sofa' | 'fire' | 'insta' | 'bowl' | 'snow' | 'cup' | 'box' | 'info' | 'warn' | 'check' | 'note' | 'camera';
+export type TipIcon = 'card' | 'tree' | 'train' | 'sofa' | 'fire' | 'insta' | 'bowl' | 'snow' | 'pen' | 'cup' | 'box' | 'info' | 'warn' | 'check' | 'note' | 'camera';
 export type PanelView = {
   /** change quand le contenu change */
   key: string;

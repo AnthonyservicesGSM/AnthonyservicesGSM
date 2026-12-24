@@ -41,7 +41,9 @@ import { FollowCamera, type Shot } from './player/camera.ts';
 import { Piano } from './music/piano.ts';
 import { PianoVoice } from './music/voice.ts';
 import { ears, Jukebox, speaker } from './music/jukebox.ts';
+import { Marks, type Pad, PADS } from './snow/marks.ts';
 import { Snowman } from './snow/snowman.ts';
+import { Drawing } from './ui/draw.ts';
 import { PianoKeys } from './ui/keys.ts';
 import { musicPanel } from './ui/music-panel.ts';
 
@@ -82,6 +84,8 @@ export class Salon {
   private door!: SlidingDoor;
   private seat: Seat = SOFA_SEAT; private slip = false;
   readonly piano = new Piano();
+  readonly marks = new Marks();
+  private drawing!: Drawing;
   readonly keys = new PianoKeys();
   readonly jukebox = new Jukebox(() => this.sound.engine);
   private voice: PianoVoice | null = null;
@@ -141,7 +145,7 @@ export class Salon {
     this.works = new Fireworks(q.sparks, this.outside.flash);
     this.works.onBurst = (pan) => this.sound.boom(pan);
     this.player = new Player();
-    this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, this.floor(p.x, p.z)); };
+    this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, this.floor(p.x, p.z)); this.print(); };
     const cat = this.cat = new Cat(pieces);
     cat.brain.food = this.store.data.cat.food; cat.brain.water = this.store.data.cat.water; cat.things.fill(cat.brain.food, cat.brain.water);
     cat.brain.onEat = () => this.keep({ food: cat.brain.food, water: cat.brain.water });
@@ -159,7 +163,8 @@ export class Salon {
       sound: this.sound, gesture: () => this.gesture('put'), toast: (t, i) => this.ui.toast(t, i), hand: () => (this.wishes.carried ? 'choco' : this.kitchen.state.hand), spend: () => { this.kitchen.state.tidy(); },
       confirm: (yes) => this.ui.confirm('Défaire le bonhomme ?', 'Il redeviendra de la neige.', 'Défaire', yes), you: () => ({ x: this.physics.pos.x, z: this.physics.pos.z, heading: this.player.heading }),
     }, this.outside);
-    scene.add(this.snowman.group, this.door.group, this.piano.group, house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
+    for (const b of Object.values(this.marks.boards)) b.load().catch(() => {});
+    scene.add(this.marks.group, this.snowman.group, this.door.group, this.piano.group, house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
     this.lights(q.shadow);
     const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...cat.things.statics, ...this.count.group.children as THREE.Mesh[]];
     this.door.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
@@ -341,6 +346,10 @@ export class Salon {
     k.onPedal = (on) => this.voice?.setPedal(on);
     k.onMove = (a, b) => setTimeout(() => this.strike()?.warm(a, b), 30);
     k.onLeave = () => this.stand(); k.onMusic = () => this.music();
+    const d = (this.drawing = new Drawing(this.camera.camera));
+    d.onLeave = () => this.undraw(); d.onRub = (snow) => this.sound.rub(snow);
+    d.onErase = (yes) => this.ui.confirm('Effacer le dessin ?', 'Le carré redeviendra tout lisse.', 'Effacer', yes);
+    d.onSaved = (ok) => this.ui.toast(ok ? 'Dessin gardé sur cet appareil' : 'Mémoire pleine : gardé cette visite', ok ? 'check' : 'warn');
     document.querySelector('#btn-settings')!.addEventListener('click', () => this.openSettings());
     document.querySelector('#btn-sound')!.addEventListener('click', () => this.store.set(this.store.data.volume === 0 ? { volume: 0.7, muted: false } : { muted: !this.store.data.muted }));
     document.querySelector('#mini')!.addEventListener('click', () => this.store.set({ mini: !this.store.data.mini }));
@@ -390,6 +399,7 @@ export class Salon {
   private press(k: Key) {
     if (this.cinema === 'on' && this.camera.fixed && (k === 'circle' || k === 'cross')) { this.cinema = 'skipped'; return; }
     if (this.mode === 'seated' && k === 'circle' && !this.ui.busy) { this.stand(); return; }
+    if (this.drawing.board && !this.ui.busy) { if (k === 'circle') this.undraw(); return; }
     if (this.kitchen.view && k === 'circle' && !this.ui.busy) { this.kitchen.view = null; this.kitchen.close(); return; }
     if (this.ui.press(k)) return;
     if (this.bubble.open) {
@@ -446,6 +456,13 @@ export class Salon {
     }) });
     n.add({ id: 'piano', name: 'Piano', distance: (x, z) => Math.min(foot('piano')(x, z), foot('bench')(x, z) + 0.25), target: at(PIANO.x, PIANO.z), panel: () => ({ key: 'piano', icon: 'note', tip: 'Le piano vous attend : 88 touches', actions: [{ key: 'square', label: 'Jouer du piano', short: 'Jouer', run: () => { if (this.kitchen.state.hand || this.wishes.carried) { this.ui.toast('Posez d’abord ce que vous tenez', 'warn'); return; } this.sit(bench(this.physics.pos.x > PIANO.x)); } }, { key: 'triangle', label: 'Mes musiques', short: 'Musiques', run: () => this.music() }] }) });
     n.add({ id: 'plaque', name: 'Plaque', distance: (x, z) => Math.hypot(x - PLAQUE.x, Math.max(0, PLAQUE.z - z - 0.05)), target: at(PLAQUE.x, PLAQUE.z), panel: () => ({ key: 'plaque', icon: 'insta', tip: 'Teddy sur Instagram : @_teddy_flex', actions: [{ key: 'square', label: 'Ouvrir Instagram', short: 'Ouvrir', run: () => { window.open(INSTAGRAM, '_blank', 'noopener,noreferrer'); } }] }) });
+    for (const pad of ['sable', 'neige'] as const) {
+      const q = PADS[pad], mid = { x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2 };
+      n.add({ id: `dessin-${pad}`, name: 'Dessin', bonus: 0.2, distance: (x, z) => Math.hypot(Math.max(0, q.x0 - x, x - q.x1), Math.max(0, q.z0 - z, z - q.z1)), target: (x, z) => (Math.hypot(x - mid.x, z - mid.z) < 2.4 ? { x, z } : mid), panel: () => {
+        const bare = pad === 'neige' && shared.uCover.value < 0.45;
+        return { key: `dessin-${pad}-${bare}`, icon: bare ? 'snow' : 'pen', tip: bare ? 'Pas assez de neige aujourd’hui' : pad === 'sable' ? 'Dessinez dans le sable' : 'Dessinez dans la neige', actions: bare ? [] : [{ key: 'square', label: 'Dessiner avec le doigt', short: 'Dessin', run: () => this.draw(pad) }] };
+      } });
+    }
     for (const i of [...this.kitchen.interactables(), ...this.snowman.interactables()]) n.add(i);
     n.add({ id: 'cat', name: 'Chat', open: 1.5, close: 2, bonus: 0.7, distance: (x, z) => Math.hypot(this.cat.brain.x - x, this.cat.brain.z - z), target: () => this.cat.brain, panel: () => ({ key: 'cat', icon: 'info', tip: '', actions: [] }) });
     n.add({ id: 'bowls', name: 'Gamelles', distance: foot('bowls'), target: at(byId('bowls').x, byId('bowls').z), panel: () => {
@@ -481,6 +498,21 @@ export class Salon {
     if (x > SAND.x0 && x < SAND.x1 && z > SAND.z0 && z < SAND.z1) return 'sable';
     return shared.uCover.value > 0.45 ? 'neige' : 'herbe';
   }
+  /** empreinte sous le pied qui vient de se poser */
+  private print() {
+    const b = this.player.body; if (!b) return;
+    const l = b.spot('foot_l'), r = b.spot('foot_r'), f = l.y < r.y ? l : r, h = this.player.heading, x = f.x + Math.sin(h) * 0.05, z = f.z + Math.cos(h) * 0.05, on = this.floor(x, z);
+    if (on === 'neige' || on === 'sable') this.marks.add('shoe', x, z, h, 0.13, 0.29, on === 'sable');
+  }
+  /** pattes du chat et sillon de la boule */
+  private tracks(dt: number) {
+    const m = this.marks, c = this.cat.brain, b = this.snowman.state.roll; m.update(dt);
+    if (c.outside) m.every('chat', c.x, c.z, 0.15, (a) => { const on = this.floor(c.x, c.z); if (on !== 'neige' && on !== 'sable') return; this.paw = -this.paw; m.add('paw', c.x + Math.cos(a) * 0.04 * this.paw, c.z - Math.sin(a) * 0.04 * this.paw, a, 0.05, 0.055, on === 'sable'); });
+    if (b) m.every('boule', b.x, b.z, 0.12, (a) => { if (this.floor(b.x, b.z) === 'neige') m.add('trail', b.x - Math.sin(a) * 0.06, b.z - Math.cos(a) * 0.06, a, b.r * 1.15, 0.125, false); });
+  }
+  private paw = 1;
+  private draw(pad: Pad) { this.near.dismiss(); this.ui.hide(); this.hideCat(); this.drawing.show(this.marks.boards[pad]); }
+  private undraw() { this.drawing.hide(); this.near.dismiss(); }
   private outdoors(dt: number, now: number, fin: FinaleState) {
     const w = this.weather, p = this.physics.pos, c = this.cat.brain, out = isOut(p.z);
     w.update(dt);
@@ -495,7 +527,8 @@ export class Salon {
     this.outside.update(evening);
     this.player.shade = this.outside.shadeAt(p.x, p.z);
     const man = this.snowman.shape, ball = this.snowman.state.roll;
-    this.outside.figures([{ x: p.x, z: p.z, w: 0.44, h: 1.65 }, { x: c.x, z: c.z, w: 0.22, h: 0.42 }, ...(man ? [{ x: man.x, z: man.z, w: man.r * 1.8, h: man.h }] : []), ...(ball ? [{ x: ball.x, z: ball.z, w: ball.r * 2, h: ball.r * 2 }] : [])]);
+    this.tracks(dt);
+    this.outside.figures([{ x: p.x, z: p.z, w: 0.44, h: this.drawing.board ? 0 : 1.65 }, { x: c.x, z: c.z, w: 0.22, h: 0.42 }, ...(man ? [{ x: man.x, z: man.z, w: man.r * 1.8, h: man.h }] : []), ...(ball ? [{ x: ball.x, z: ball.z, w: ball.r * 2, h: ball.r * 2 }] : [])]);
     this.sound.weather(dt, { out: isOut(this.camera.camera.position.z), open: this.door.open, rain: w.rain * k, blow: Math.max(w.flakes, w.grey) });
     return out;
   }
@@ -699,12 +732,12 @@ export class Salon {
     shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar((0.4 + 0.6 * fin.room) * (1 - shared.uGrey.value * 0.14 + shared.uSun.value * 0.12)).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
-    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.keys.open ? SHOTS.piano : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
+    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.drawing.board ? this.drawing.shot() : this.keys.open ? SHOTS.piano : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
     this.camera.setShot(shot);
     this.showStore(shot !== null && shot === this.kitchen.view);
     document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
     this.camera.update(dt, p, this.physics);
-    this.player.root.visible = this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, p.y + 1.3, p.z)) > (this.cinema === 'on' && shot ? 2.6 : 0.62);
+    this.player.root.visible = !this.drawing.board && this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, p.y + 1.3, p.z)) > (this.cinema === 'on' && shot ? 2.6 : 0.62);
     this.proximity(dt, t);
     // sons
     const cam = this.camera.camera.position, r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.camera.quaternion);
@@ -717,7 +750,7 @@ export class Salon {
 
   private finale(ft: number, f: FinaleState) {
     const cross = (at: number) => this.lastT < at && ft >= at && ft - this.lastT < 5;
-    if (cross(0)) { this.cinema = 'on'; if (this.mode === 'free') this.close = false; if (this.ui.shown && !this.ui.busy) this.ui.hide(); }
+    if (cross(0)) { this.cinema = 'on'; if (this.mode === 'free') this.close = false; if (this.drawing.board) this.undraw(); if (this.ui.shown && !this.ui.busy) this.ui.hide(); }
     if (cross(FINALE.dim)) this.sound.midnight();
     if (cross(FINALE.dim + FINALE.fly)) this.sound.carillon();
     if (!f.running && this.cinema !== 'off') this.cinema = 'off';
@@ -862,6 +895,7 @@ export class Salon {
     if (this.mode !== 'free') { this.hideCat(); return; }
     // on lui écrit : la bulle reste ouverte, quoi qu'il se passe autour
     if (this.bubble.open && this.bubble.typing && !this.ui.busy) { this.showCat(); this.follow(); return; }
+    if (this.drawing.board) { if (this.ui.shown && !this.ui.busy) this.ui.hide(); this.hideCat(); return; }
     if (this.snowman.state.roll && !this.ui.busy) { this.hideCat(); this.ui.show(this.snowman.rollPanel()); return; }
     const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close || this.chat !== null || this.kitchen.view !== null);
     if (this.ui.busy) { this.hideCat(); return; }

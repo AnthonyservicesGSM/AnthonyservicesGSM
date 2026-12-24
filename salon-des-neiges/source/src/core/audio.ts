@@ -135,6 +135,8 @@ export class Sound {
   squeak() { this.via('steps', () => { for (let i = 0; i < 3; i++) this.burst({ f: 1100 + Math.random() * 700, q: 3, gain: 0.07, dur: 0.05, at: i * 0.035 }); }); }
   thump() { this.via('steps', () => { this.burst({ f: 180, type: 'lowpass', gain: 0.35, dur: 0.12 }); this.burst({ f: 900, q: 1, gain: 0.09, dur: 0.1, at: 0.02 }); }); }
   crack() { this.via('steps', () => { for (const [i, f] of [2600, 1900].entries()) this.burst({ f, q: 2, gain: 0.14, dur: 0.025, at: i * 0.03 }); }); }
+  /** doigt dans le sable ou la neige */
+  rub(snow: boolean) { this.via('steps', () => this.burst({ f: (snow ? 2300 : 3400) + Math.random() * 500, q: 0.8, gain: 0.035, dur: 0.09 })); }
   pick() { this.via('kitchen', () => { this.burst({ f: 1500, q: 2, gain: 0.05, dur: 0.04 }); this.tone(520, 0.025, 0.07, 0.01); }); }
   steam() { this.via('kitchen', () => { this.burst({ f: 3800, to: 2400, q: 0.5, gain: 0.045, dur: 0.5 }); this.burst({ f: 420, to: 620, q: 5, gain: 0.05, dur: 0.4 }); }); }
   sip() { this.via('kitchen', () => { this.burst({ f: 900, to: 1900, q: 4, gain: 0.03, dur: 0.35, at: 0.7 }); this.burst({ f: 260, type: 'lowpass', gain: 0.1, dur: 0.09, at: 1.3 }); }); }
