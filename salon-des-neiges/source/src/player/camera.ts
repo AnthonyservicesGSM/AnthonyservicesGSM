@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/physics.ts';
 
-const DIST = 3.5, HEIGHT = 1.8, FOCUS = 1.42, BLEND = 0.6;
+const DIST = 3.8, HEIGHT = 1.8, FOCUS = 1.42, BLEND = 0.6;
 export type Shot = { pos: [number, number, number]; look: [number, number, number]; drift?: [number, number, number] };
 export class FollowCamera {
   camera = new THREE.PerspectiveCamera(50, 1, 0.1, 90);

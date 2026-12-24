@@ -3,16 +3,14 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Assets } from '../core/assets.ts';
 import { makeProbe, probeMat } from '../world/shading.ts';
-import { SHOES, textureOf, worn, type Gender, type Look } from './wardrobe.ts';
+import { faceOf, SHOES, SKINS, worn, type Gender, type Look } from './wardrobe.ts';
 
 export type Pose = 'idle' | 'walk' | 'run' | 'sit';
 export type Gesture = 'pick' | 'put' | 'drink' | 'stroke';
 const POSES = ['idle', 'walk', 'run', 'sit'] as const;
 const GESTURES: Record<Gesture, { rate: number; time?: number }> = { pick: { rate: 1.5 }, put: { rate: 1.5 }, drink: { rate: 0.45 }, stroke: { rate: 1, time: 4 } };
 const ARMS = /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/;
-/** vitesse, en m/s, à laquelle les pieds ne glissent pas */
-const NATIVE: Record<Gender, { walk: number; run: number }> = { femme: { walk: 0.87, run: 3.16 }, homme: { walk: 1, run: 3.65 } };
-const HEIGHT = { femme: 1.62, homme: 1.76 };
+const HEIGHT = { femme: 1.6, homme: 1.67 };
 type Part = THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 type Layer = Record<string, THREE.AnimationAction>;
 
@@ -28,6 +26,8 @@ export class Body {
   private full = new Map<string, Uint16Array | Uint32Array>();
   private bones = new Map<string, THREE.Object3D>();
   private soles: number[];
+  /** vitesse, en m/s, à laquelle les pieds ne glissent pas */
+  private native: { walk: number; run: number };
   private model: THREE.Object3D;
   private mixer: THREE.AnimationMixer;
   private legs: Layer = {};
@@ -48,19 +48,20 @@ export class Body {
     this.gender = gender; this.height = HEIGHT[gender];
     this.model = gltf.scene;
     this.root.add(this.model);
-    this.soles = (this.model.getObjectByName(gender)?.userData.soles as number[] | undefined) ?? [0, 0, 0, 0];
+    let extra = { soles: [0, 0, 0, 0], native: { walk: 1, run: 3 } };
+    this.model.traverse((o) => { if (o.userData.soles) extra = o.userData as typeof extra; });
+    this.soles = extra.soles; this.native = extra.native;
     this.model.traverse((o) => {
       const m = o as Part;
       if ((o as THREE.Bone).isBone) this.bones.set(o.name, o);
       if (!m.isMesh) return;
       const name = (m.material as THREE.Material).name;
-      const cloth = /^(top|shorts)/.test(name), hair = name.startsWith('hair'), face = name === 'visage', painted = name === 'suit-extra:froid';
+      const hair = name.startsWith('hair'), face = name === 'visage';
       m.material = probeMat({
-        roughness: name === 'corps' || face ? 0.62 : hair ? 0.7 : name.startsWith('shoes') ? 0.6 : 0.88, envMapIntensity: 0.4, vertexColors: painted,
-        side: cloth || hair ? THREE.DoubleSide : THREE.FrontSide, alphaTest: hair ? 0.4 : 0, transparent: face,
+        roughness: name === 'corps' || face ? 0.7 : hair ? 0.55 : name.startsWith('shoes') ? 0.5 : 0.85, envMapIntensity: 0.4, vertexColors: name !== 'corps' && !face, transparent: face, depthWrite: !face,
       }, this.probe);
       m.name = name; m.visible = false; m.frustumCulled = false;
-      m.castShadow = !face; m.receiveShadow = true;
+      m.castShadow = !face; m.receiveShadow = true; m.renderOrder = face ? 1 : 0;
       const g = m.geometry, index = g.index!;
       if (g.attributes._hide) { this.full.set(name, (index.array as Uint16Array).slice()); index.setUsage(THREE.DynamicDrawUsage); }
       this.parts.set(name, m);
@@ -78,22 +79,20 @@ export class Body {
     this.mixer.update(0);
   }
 
-  /** Montre les pièces choisies ; toutes les textures sont déjà chargées. */
-  wear(look: Look, texture: (name: string) => THREE.Texture) {
+  /** Montre les pièces choisies ; le visage est déjà chargé. */
+  wear(look: Look, face: THREE.Texture) {
     const { parts, mask } = worn(look), shown = new Set(parts);
     for (const [name, m] of this.parts) {
       m.visible = shown.has(name);
       if (!m.visible) continue;
-      const file = textureOf(name, look), map = file ? texture(file) : null, mat = m.material;
-      if (!mat.map !== !map) mat.needsUpdate = true;
-      mat.map = map;
-      if (name === 'suit:froid' && !mat.normalMap) { mat.normalMap = texture(`${look.gender}-froid-nor`); mat.needsUpdate = true; }
+      if (name === 'corps') m.material.color.set(SKINS.find((s) => s.id === look.skin)!.swatch);
+      if (name === 'visage') { if (!m.material.map) m.material.needsUpdate = true; m.material.map = this.face = face; }
       const full = this.full.get(name);
       if (!full) continue;
-      // la peau et le short couverts ne sont pas dessinés : rien ne peut dépasser
+      // la peau et le short entièrement couverts ne sont pas dessinés : rien ne peut dépasser
       const hide = m.geometry.attributes._hide, index = m.geometry.index!, out = index.array as Uint16Array;
       let n = 0;
-      for (let i = 0; i < full.length; i += 3) if (!((hide.getX(full[i]) | hide.getX(full[i + 1]) | hide.getX(full[i + 2])) & mask)) { out[n++] = full[i]; out[n++] = full[i + 1]; out[n++] = full[i + 2]; }
+      for (let i = 0; i < full.length; i += 3) if (!(hide.getX(full[i]) & mask && hide.getX(full[i + 1]) & mask && hide.getX(full[i + 2]) & mask)) { out[n++] = full[i]; out[n++] = full[i + 1]; out[n++] = full[i + 2]; }
       m.geometry.setDrawRange(0, n);
       index.needsUpdate = true;
     }
@@ -105,7 +104,7 @@ export class Body {
   /* ---------------------------------------------------------- animations */
   setPose(pose: Pose, speed: number) {
     this.pose = pose;
-    const v = NATIVE[this.gender];
+    const v = this.native;
     this.legs.walk.timeScale = this.arms.walk.timeScale = Math.max(0.5, speed / v.walk);
     this.legs.run.timeScale = this.arms.run.timeScale = Math.max(0.6, speed / v.run);
   }
@@ -131,8 +130,35 @@ export class Body {
   }
   get acting() { return this.act; }
   private length = 1;
+  private face: THREE.Texture | null = null;
+  private blink = 2;
+  /** yeux : ouverts, mi-clos, fermés ; et le sourire quand on boit ou qu'on caresse le chat */
+  private expression(dt: number) {
+    if ((this.blink -= dt) < -0.2) this.blink = Math.random() < 0.18 ? 0.12 : 2.2 + Math.random() * 3.2;
+    const t = -this.blink, u = 1 - this.left / this.length, glad = (this.act === 'stroke' && u > 0.15) || (this.act === 'drink' && u > 0.42);
+    const n = glad ? 3 : t < 0 ? 0 : t < 0.045 || t > 0.14 ? 1 : 2;
+    this.face?.offset.set((n % 2) * 0.5, n > 1 ? 0.5 : 0);
+  }
+  private sway = { x: 0, z: 0, vx: 0, vz: 0, at: new THREE.Vector3(), y: 0, on: false };
+  /** la queue de cheval balance avec retard sur la tête */
+  private swing(dt: number) {
+    const first = this.bones.get('tail_1'), s = this.sway;
+    if (!first || !this.look || this.look.femme.hair !== 'queue') return;
+    const p = this.spot('head'), v = p.clone().sub(s.at).divideScalar(Math.max(dt, 0.004)); s.at.copy(p);
+    if (!s.on || v.length() > 8) { s.on = true; return; }
+    v.applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()).invert());
+    const n = Math.max(1, Math.ceil(dt / 0.016)), h = Math.min(dt, 0.1) / n, tx = THREE.MathUtils.clamp(v.z * 0.16 - v.y * 0.35, -0.5, 0.75), tz = THREE.MathUtils.clamp(-v.x * 0.3, -0.5, 0.5);
+    for (let i = 0; i < n; i++) { s.vx += ((tx - s.x) * 70 - s.vx * 7) * h; s.vz += ((tz - s.z) * 70 - s.vz * 7) * h; s.x += s.vx * h; s.z += s.vz * h; }
+    const side = this.dir(1, 0, 0), ahead = this.dir(0, 0, 1);
+    for (const [i, name] of ['tail_1', 'tail_2', 'tail_3'].entries()) {
+      const b = this.bones.get(name)!, k = [0.45, 0.6, 0.7][i], w = b.parent!.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion().setFromAxisAngle(side, s.x * k).multiply(new THREE.Quaternion().setFromAxisAngle(ahead, s.z * k));
+      this.kept.push([b, b.quaternion.clone()]);
+      b.quaternion.premultiply(w.clone().invert().multiply(q).multiply(w)); b.updateMatrixWorld(true);
+    }
+  }
   update(dt: number) {
     this.restore();
+    this.expression(dt);
     this.transit = Math.max(0, this.transit - dt);
     if (this.act && ((this.left -= dt) <= 0 || (this.act === 'stroke' && this.pose !== 'idle'))) this.act = null;
     const moving = this.transit > 0.18, act = moving ? null : this.act, slow = this.legs.stroke.getEffectiveWeight() > 0.01 || act === 'stroke';
@@ -154,6 +180,7 @@ export class Body {
       if (p !== this.phase) { this.phase = p; this.onStep(); }
     }
     this.root.updateMatrixWorld(true);
+    this.swing(dt);
     // assis, les mains se posent sur les cuisses sans s'y enfoncer
     const seated = Math.max(this.legs.sit.getEffectiveWeight(), this.once.getEffectiveWeight() * THREE.MathUtils.smoothstep(this.once.time / this.once.getClip().duration, 0.4, 0.8));
     if (seated > 0.02 && !act) for (const s of ['l', 'r'] as const) this.reach(s, this.spot(`hand_${s}`).add(new THREE.Vector3(0, 0.05, 0)), seated);
@@ -216,12 +243,9 @@ export class Dressing {
   /** Renvoie l'avatar demandé, habillé. Rejette si le réseau flanche : la tenue précédente reste. */
   async dress(look: Look): Promise<Body> {
     this.last.set(look.gender, look);
-    const names = worn(look).parts.map((p) => textureOf(p, look)).filter((n) => n !== null);
-    if (look.suit) names.push(`${look.gender}-froid-nor`);
-    const [body, ...list] = await Promise.all([this.body(look.gender), ...names.map((n) => this.assets.cloth(n))]);
-    const map = new Map(names.map((n, i) => [n, list[i]]));
+    const [body, face] = await Promise.all([this.body(look.gender), this.assets.face(faceOf(look))]);
     // un choix plus récent est en route : c'est lui qui habillera l'avatar
-    if (this.last.get(look.gender) === look) body.wear(look, (n) => map.get(n)!);
+    if (this.last.get(look.gender) === look) body.wear(look, face);
     return body;
   }
 }

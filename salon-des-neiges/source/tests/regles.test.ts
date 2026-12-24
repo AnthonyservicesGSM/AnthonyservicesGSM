@@ -6,7 +6,7 @@ import { cleanName, sanitizeSettings } from '../src/core/store.ts';
 import { cleanText, makeBackup, readBackup, sanitizeWishes, SLOTS, WISH_MAX } from '../src/core/wishes.ts';
 import { CLOSE_AT, OPEN_AT, Proximity, type Interactable } from '../src/core/proximity.ts';
 import { detect, Governor } from '../src/core/quality.ts';
-import { DEFAULT_LOOK, GENDERS, HIDE_ORDER, SKINS, SLOTS_OF, sanitizeLook, textureOf, worn, type Look } from '../src/player/wardrobe.ts';
+import { DEFAULT_LOOK, GENDERS, HIDE_ORDER, SKINS, SLOTS_OF, sanitizeLook, faceOf, worn, type Look } from '../src/player/wardrobe.ts';
 
 import { distanceTo, FOOTPRINTS, TREE } from '../src/world/layout.ts';
 import { FAMILIES, shownOn, slots } from '../src/tree/tree.ts';
@@ -148,8 +148,8 @@ test('sapin : chaque emplacement de carte est accessible, décorations du 1er au
 });
 test('fichiers : le décor est complet, sans rien de l’ancien style', () => {
   const at = (p: string) => existsSync(new URL(`../../media/${p}`, import.meta.url));
-  for (const f of ['house.glb', 'chat.bin', 'avatar/femme.glb', 'avatar/homme.glb', 'light.webp', 'basis/basis_transcoder.wasm']) assert.ok(at(f), f);
-  for (const f of ['tex', 'env', 'anchors.json']) assert.ok(!at(f), `${f} devrait avoir disparu`);
+  for (const f of ['house.glb', 'chat.bin', 'avatar/femme.glb', 'avatar/homme.glb', 'light.webp']) assert.ok(at(f), f);
+  for (const f of ['tex', 'env', 'basis', 'anchors.json']) assert.ok(!at(f), `${f} devrait avoir disparu`);
 });
 
 
@@ -161,7 +161,9 @@ test('garde-robe : tous les choix ont leur fichier, et 3 options partout', () =>
       assert.deepEqual(sanitizeLook(JSON.parse(JSON.stringify(look))), look, 'une tenue enregistrée se relit à l’identique');
       const { parts, mask } = worn(look);
       assert.equal(mask, suit ? 1 << HIDE_ORDER.indexOf('suit:0') : (1 << i) | (8 << i) | (64 << i));
-      for (const p of parts) { const f = textureOf(p, look); if (f) assert.ok(existsSync(new URL(`../../media/avatar/${f}.ktx2`, import.meta.url)), f); }
+      const mesh = readFileSync(new URL(`../../media/avatar/${gender}.glb`, import.meta.url)), names = (JSON.parse(mesh.toString('utf8', 20, 20 + mesh.readUInt32LE(12))) as { nodes: { name: string }[] }).nodes.map((n) => n.name);
+      for (const p of parts) assert.ok(names.includes(p), `${gender} : ${p}`);
+      assert.ok(existsSync(new URL(`../../media/avatar/${faceOf(look)}.webp`, import.meta.url)), faceOf(look));
     }
   }
 });

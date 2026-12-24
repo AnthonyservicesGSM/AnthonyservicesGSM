@@ -93,7 +93,7 @@ export class Salon {
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1;
     renderer.info.autoReset = false;
-    this.assets = new Assets(renderer);
+    this.assets = new Assets();
     this.dressing = new Dressing(this.assets);
     this.assets.onProgress = (p) => this.onProgress(p * 0.97);
   }

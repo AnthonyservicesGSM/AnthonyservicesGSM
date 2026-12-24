@@ -3,7 +3,7 @@ import { extname, join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 const OUT = resolve(import.meta.dirname, '..');
-const TYPES: Record<string, string> = { '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.json': 'application/json', '.wasm': 'application/wasm', '.js': 'text/javascript', '.ktx2': 'image/ktx2', '.hdr': 'application/octet-stream' };
+const TYPES: Record<string, string> = { '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.json': 'application/json', '.wasm': 'application/wasm', '.js': 'text/javascript' };
 /** En développement, sert ../media (les fichiers 3D publiés) à l'adresse /media. */
 const media = (): Plugin => ({
   name: 'media',
