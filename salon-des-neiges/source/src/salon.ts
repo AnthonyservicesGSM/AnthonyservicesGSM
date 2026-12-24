@@ -12,7 +12,7 @@ import { Input } from './core/input.ts';
 import { Physics } from './core/physics.ts';
 import { Proximity, type Key, type PanelView } from './core/proximity.ts';
 import { Sound, type Floor } from './core/audio.ts';
-import { BAY, byId, distanceTo, isOut, PIANO, PLAQUE, SALON, SAND, SOFA, START, STATION, TABLE, TERRACE, TREE } from './world/layout.ts';
+import { BAY, byId, distanceTo, FIREPLACE, isOut, PIANO, PLAQUE, SALON, SAND, SOFA, START, STATION, TABLE, TERRACE, TREE } from './world/layout.ts';
 import { KINDS, Weather, WEATHER_NAMES } from './core/weather.ts';
 import { SlidingDoor } from './world/door.ts';
 import { setDoor } from './cat/nav.ts';
@@ -641,6 +641,7 @@ export class Salon {
   /** coût d'une image : appels de dessin et triangles */
   get cost() { return { ...this.renderer.info.render }; }
   private speed = 0;
+  private coast = { x: 0, z: 0 };
 
   private tick(dt: number) {
     const now = this.clock.now(), t = (shared.uTime.value = (performance.now() / 1000) % 3600);
@@ -709,6 +710,21 @@ export class Salon {
     this.lastT = ft;
   }
 
+  /** ce que l'avatar perçoit : le froid, le feu, le chat, la neige, le sapin */
+  private feel(moving: boolean) {
+    const b = this.player.body, p = this.physics.pos, h = this.player.heading; if (!b) return;
+    const ahead = (x: number, z: number, far: number, wide = 0.55) => { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); return d < far && (dx * Math.sin(h) + dz * Math.cos(h)) / Math.max(d, 0.01) > wide; };
+    const out = isOut(p.z), c = this.cat.brain, s = b.sense;
+    s.calm = this.started && !moving && this.mode === 'free' && !this.ui.busy && !this.writing && !this.bubble.typing && this.reachCat <= 0 && !this.goal;
+    s.cold = out && !b.look?.suit; s.snow = out && this.weather.flakes > 0.3;
+    s.fire = this.fire.level > 0.2 && ahead(SALON.x0 + 0.4, FIREPLACE.z, 2); s.cat = c.outside === out && ahead(c.x, c.z, 1.5, 0.2); s.tree = ahead(TREE.x, TREE.z, 3.6);
+    const n = this.near.current, t = n?.target(p.x, p.z), v = (x: number, y: number, z: number) => (b.gaze ??= new THREE.Vector3()).set(x, y, z);
+    if (b.mood === 'admirer') v(TREE.x, 2.5, TREE.z);
+    else if (this.chat || s.cat) v(c.x, 0.3, c.z);
+    else if (this.keys.open) v(PIANO.x, 0.9, PIANO.z);
+    else if (t && n) v(t.x, n.id === 'tree' ? 1.7 : 1.05, t.z);
+    else b.gaze = null;
+  }
   private move(dt: number) {
     const p = this.physics.pos, pl = this.player;
     this.timer -= dt;
@@ -733,6 +749,12 @@ export class Salon {
       pose = speed < 0.12 ? 'idle' : speed > 2.3 ? 'run' : 'walk';
       this.walked += done;
       if (this.walked > 6) this.ui.hideHelp();
+      this.coast.x = Math.sin(pl.heading); this.coast.z = Math.cos(pl.heading);
+    } else if (free && this.speed > 0.25 && !this.goal && this.reachCat <= 0 && !this.chat) {
+      // on s'arrête en un pas, pas d'un coup
+      this.speed *= Math.exp(-dt * 11);
+      speed = this.physics.move(this.coast.x * this.speed * dt, this.coast.z * this.speed * dt) / Math.max(dt, 0.001);
+      pose = speed > 2.3 ? 'run' : speed > 0.45 ? 'walk' : 'idle';
     } else this.speed = 0;
     this.still = l > 0.05 ? 0 : this.still + dt;
     if (this.goal && this.mode === 'free') {
@@ -775,6 +797,7 @@ export class Salon {
     const hands = pl.body?.keys; if (hands) { this.piano.hand('l', hands.l); this.piano.hand('r', hands.r); }
     if (this.mode === 'seated') pose = 'sit';
     this.piano.update(dt);
+    this.feel(l > 0.05);
     pl.setPose(pose, speed);
     pl.root.position.set(p.x, p.y, p.z);
     pl.update(dt);
