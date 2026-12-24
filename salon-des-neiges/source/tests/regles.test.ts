@@ -14,6 +14,7 @@ import { checkPlan } from '../tools/plan-check.ts';
 import { Brain, GUIDE, HOME, SPOTS } from '../src/cat/brain.ts';
 import { free, path, setDoor } from '../src/cat/nav.ts';
 import { Weather } from '../src/core/weather.ts';
+import { Moods } from '../src/player/life.ts';
 import { answer, learn, placeIn, type Context } from '../src/cat/talk.ts';
 import { CatMind } from '../src/cat/ai.ts';
 import { catName, remember, sanitizeCat } from '../src/cat/memory.ts';
@@ -289,4 +290,18 @@ test('aucune clé d’IA dans le site construit ni dans les sources', () => {
   const root = new URL('../../', import.meta.url), bad = /AIza[\w-]{30}|\bAQ\.[\w-]{20}|sk-[\w-]{20}/;
   const walk = (d: URL): void => { for (const f of readdirSync(d, { withFileTypes: true })) { if (/^(node_modules|media|\.vite)$/.test(f.name)) continue; const u = new URL(f.name + (f.isDirectory() ? '/' : ''), d); if (f.isDirectory()) walk(u); else if (/\.(js|ts|html|css|json|md|mjs|txt|env)$/.test(f.name)) assert.ok(!bad.test(readFileSync(u, 'utf8')), u.pathname); } };
   walk(root);
+});
+
+test('gestes spontanés : toutes les 6 à 15 s, jamais deux fois le même, rien pendant qu’on joue', () => {
+  const s = { calm: true, cold: false, fire: false, cat: false, snow: false, tree: false }, m = new Moods(), seen: string[] = [], gaps: number[] = [];
+  let quiet = 0, was: string | null = null;
+  for (let t = 0; t < 3000; t += 1 / 30) { m.update(1 / 30, s); if (m.now && !was) { seen.push(m.now); gaps.push(quiet); } quiet = m.now ? 0 : quiet + 1 / 30; was = m.now; }
+  assert.ok(new Set(seen).size === 5); for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1]);
+  assert.ok(gaps.slice(1).every((g) => g > 5.8 && g < 15.2));
+  m.start('etirer'); m.update(0.03, { ...s, calm: false }); assert.equal(m.now, null);
+  for (let t = 0; t < 60; t += 0.03) { m.update(0.03, { ...s, calm: false }); assert.equal(m.now, null); }
+  // dehors sans combinaison : on frissonne vite, et seulement ça
+  const cold = new Set<string>(); let first = 0;
+  for (let t = 0; t < 60; t += 0.03) { m.update(0.03, { ...s, cold: true }); if (m.now) { cold.add(m.now); first ||= t; } }
+  assert.ok(first < 3); assert.deepEqual([...cold].sort(), ['frisson', 'frotter']);
 });

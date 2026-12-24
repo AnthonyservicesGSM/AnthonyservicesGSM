@@ -1,6 +1,7 @@
 /** Avatars habillés : modèle, tenue, animations, et bras ajustés en direct. */
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Moods, type Habit, type Sense } from './life.ts';
 import type { Assets } from '../core/assets.ts';
 import { makeProbe, probeMat } from '../world/shading.ts';
 import { faceOf, SHOES, SKINS, worn, type Gender, type Look } from './wardrobe.ts';
@@ -46,6 +47,16 @@ export class Body {
   /** au piano : où poser les mains, dans le monde */
   keys: { l: THREE.Vector3; r: THREE.Vector3 } | null = null;
   private playing = 0;
+  /** gestes spontanés, regard et inclinaison */
+  readonly moods = new Moods();
+  sense: Sense = { calm: false, cold: false, fire: false, cat: false, snow: false, tree: false };
+  gaze: THREE.Vector3 | null = null;
+  /** penche dans les virages (radians) */
+  lean = 0;
+  private habit: Habit = 'regarder';
+  private life = 0;
+  private breath = Math.random() * 6;
+  private eye = { yaw: 0, pitch: 0 };
 
   constructor(gltf: GLTF, gender: Gender) {
     this.gender = gender; this.height = HEIGHT[gender];
@@ -106,6 +117,12 @@ export class Body {
 
   /* ---------------------------------------------------------- animations */
   setPose(pose: Pose, speed: number) {
+    // marche et course s'enchaînent sur le même pied
+    const from = this.pose, to = pose;
+    if (from !== to && (from === 'walk' || from === 'run' || to === 'walk' || to === 'run') && (to === 'walk' || to === 'run')) {
+      const beat = from === 'walk' || from === 'run' ? this.legs[from].time / this.legs[from].getClip().duration + (from === 'walk' ? 0.4 : -0.4) : to === 'walk' ? 0.95 : 0.35;
+      for (const l of [this.legs, this.arms]) l[to].time = ((beat + 1) % 1) * l[to].getClip().duration;
+    }
     this.pose = pose;
     const v = this.native;
     this.legs.walk.timeScale = this.arms.walk.timeScale = Math.max(0.5, speed / v.walk);
@@ -132,14 +149,17 @@ export class Body {
     return this.left;
   }
   get acting() { return this.act; }
+  /** ce que le personnage fait de lui-même */
+  get mood() { return this.moods.now; }
   private length = 1;
   private face: THREE.Texture | null = null;
   private blink = 2;
   /** yeux : ouverts, mi-clos, fermés ; et le sourire quand on boit ou qu'on caresse le chat */
   private expression(dt: number) {
     if ((this.blink -= dt) < -0.2) this.blink = Math.random() < 0.18 ? 0.12 : 2.2 + Math.random() * 3.2;
-    const t = -this.blink, u = 1 - this.left / this.length, glad = (this.act === 'stroke' && u > 0.15) || (this.act === 'drink' && u > 0.42);
-    const n = glad ? 3 : t < 0 ? 0 : t < 0.045 || t > 0.14 ? 1 : 2;
+    const t = -this.blink, u = 1 - this.left / this.length, glad = (this.act === 'stroke' && u > 0.15) || (this.act === 'drink' && u > 0.42) || (this.life > 0.5 && !this.act && ['admirer', 'chat', 'neige', 'chauffer'].includes(this.habit));
+    const shut = this.life > 0.5 && (this.habit === 'bailler' || (this.habit === 'etirer' && this.moods.u > 0.25 && this.moods.u < 0.7));
+    const n = shut ? 2 : glad ? 3 : t < 0 ? 0 : t < 0.045 || t > 0.14 ? 1 : 2;
     this.face?.offset.set((n % 2) * 0.5, n > 1 ? 0.5 : 0);
   }
   private sway = { x: 0, z: 0, vx: 0, vz: 0, at: new THREE.Vector3(), y: 0, on: false };
@@ -183,6 +203,7 @@ export class Body {
       if (p !== this.phase) { this.phase = p; this.onStep(); }
     }
     this.root.updateMatrixWorld(true);
+    this.alive(dt);
     this.swing(dt);
     // assis, les mains se posent sur les cuisses sans s'y enfoncer
     const seated = Math.max(this.legs.sit.getEffectiveWeight(), this.once.getEffectiveWeight() * THREE.MathUtils.smoothstep(this.once.time / this.once.getClip().duration, 0.4, 0.8));
@@ -202,6 +223,68 @@ export class Body {
     this.hold += ((carry && !moving ? 1 : 0) - this.hold) * k;
     if (this.hold > 0.02) for (const s of ['l', 'r'] as const) this.reach(s, this.held(new THREE.Vector3()).add(this.dir(s === 'l' ? 0.1 : -0.1, -0.05, -0.07)), this.hold);
   }
+  /** pivote un os autour d'un axe du personnage */
+  private bend(name: string, x: number, y: number, z: number, angle: number) {
+    if (Math.abs(angle) < 0.0005) return;
+    const b = this.bones.get(name)!, w = b.parent!.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion().setFromAxisAngle(this.dir(x, y, z), angle);
+    if (!this.kept.some(([o]) => o === b)) this.kept.push([b, b.quaternion.clone()]);
+    b.quaternion.premultiply(w.clone().invert().multiply(q).multiply(w)); b.updateMatrixWorld(true);
+  }
+  /** respiration, regard, inclinaison, puis le geste spontané du moment */
+  private alive(dt: number) {
+    const m = this.moods, still = this.pose === 'idle' && !this.act && this.transit <= 0 && !this.carrying && !this.holding && !this.keys;
+    m.update(dt, { ...this.sense, calm: this.sense.calm && still });
+    if (m.now) this.habit = m.now;
+    const { smoothstep: S, clamp } = THREE.MathUtils, goal = m.now ? S(m.u, 0, 0.16) * (1 - S(m.u, 0.82, 1)) : 0;
+    // un geste interrompu s'efface en douceur
+    this.life += (goal - this.life) * (1 - Math.exp(-dt * (m.now ? 14 : 9)));
+    const w = this.life < 0.004 ? 0 : this.life, h = this.habit, u = m.u, H = this.height, t = (this.breath += dt * (this.pose === 'run' ? 5 : h === 'frisson' && w > 0.3 ? 3 : 1.7));
+    const air = Math.sin(t);
+    this.bend('spine_02', 1, 0, 0, -0.012 * air); this.bend('spine_03', 1, 0, 0, -0.016 * air);
+    for (const [s, d] of [['l', 1], ['r', -1]] as const) this.bend(`clavicle_${s}`, 0, 0, 1, d * 0.018 * air);
+    this.bend('spine_01', 0, 0, 1, -this.lean * 0.6); this.bend('spine_02', 0, 0, 1, -this.lean * 0.4); this.bend('head', 0, 0, 1, this.lean * 0.5);
+    // le regard : tête et cou, jamais au-delà du naturel
+    let yaw = 0, pitch = 0;
+    if (this.gaze && !this.act) {
+      const v = this.gaze.clone().sub(this.spot('head')).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()).invert()), a = Math.atan2(v.x, v.z);
+      if (Math.abs(a) < 1.9 && v.length() > 0.25) { const f = this.pose === 'idle' || this.pose === 'sit' ? 1 : 0.5; yaw = clamp(a, -0.95, 0.95) * f; pitch = clamp(Math.atan2(-v.y, Math.hypot(v.x, v.z)), -0.5, 0.42) * f; }
+    }
+    if (w && h === 'regarder') { yaw = yaw * (1 - w) + w * (0.85 * (S(u, 0.08, 0.3) - 2 * S(u, 0.42, 0.68))); pitch = pitch * (1 - w) - 0.06 * w; }
+    if (w && h === 'neige') pitch = pitch * (1 - w) - 0.5 * w;
+    if (this.carrying) pitch *= 0.4;
+    const g = 1 - Math.exp(-dt * 4.5); this.eye.yaw += (yaw - this.eye.yaw) * g; this.eye.pitch += (pitch - this.eye.pitch) * g;
+    this.bend('spine_03', 0, 1, 0, this.eye.yaw * 0.16);
+    for (const [b, q] of [['neck_01', 0.34], ['head', 0.5]] as const) { this.bend(b, 0, 1, 0, this.eye.yaw * q); this.bend(b, Math.cos(this.eye.yaw), 0, -Math.sin(this.eye.yaw), this.eye.pitch * q); }
+    if (!w) return;
+    const at = (x: number, y: number, z: number) => this.root.localToWorld(new THREE.Vector3(x * H, y * H, z * H)), hand = (s: 'l' | 'r', x: number, y: number, z: number, follow = 1, q = w) => this.reach(s, at(x, y, z), q, follow);
+    if (h === 'etirer') {
+      // les bras montent par les côtés, puis redescendent
+      const up = S(u, 0.02, 0.34) * (1 - S(u, 0.68, 0.98)), a = -1.25 + up * 2.45;
+      this.bend('spine_01', 1, 0, 0, -0.05 * up); this.bend('spine_03', 1, 0, 0, -0.1 * up); this.bend('head', 1, 0, 0, -0.12 * up);
+      for (const [s, d] of [['l', 1], ['r', -1]] as const) { this.bend(`clavicle_${s}`, 0, 0, 1, d * 0.28 * up); const p = this.spot(`upperarm_${s}`); this.reach(s, p.add(this.dir(d * Math.cos(a) * 0.3 * H, Math.sin(a) * 0.3 * H, 0.03 * H)), w, 1); }
+    } else if (h === 'frotter') {
+      const r = Math.sin(u * 46) * 0.014;
+      hand('l', 0.022, 0.655 + r, 0.2 + r, 1); hand('r', -0.022, 0.655 - r, 0.2 - r, 1); this.bend('head', 1, 0, 0, 0.12 * w);
+    } else if (h === 'admirer') {
+      hand('l', 0.026, 0.7, 0.165); hand('r', -0.026, 0.69, 0.175); this.bend('head', 0, 0, 1, 0.1 * w);
+    } else if (h === 'cheveux') {
+      const r = Math.sin(u * 20) * 0.012; this.bend('head', 0, 0, 1, 0.13 * w); const p = this.spot('head').add(this.dir(-0.15, -0.01 + r, 0.05 + r));
+      this.reach('r', p, w, 1);
+    } else if (h === 'bailler') {
+      const o = S(u, 0.12, 0.42) * (1 - S(u, 0.66, 0.92)); this.bend('spine_03', 1, 0, 0, -0.07 * o); this.bend('head', 1, 0, 0, -0.2 * o);
+      this.reach('r', this.spot('head').add(this.dir(-0.045, -0.095, 0.15)), w, 1);
+    } else if (h === 'frisson') {
+      const f = Math.sin(t * 13) * 0.012 * w; this.bend('spine_01', 1, 0, 0, 0.09 * w); this.bend('spine_03', 0, 1, 0, f); this.bend('head', 1, 0, 0, 0.1 * w); this.bend('head', 0, 1, 0, -f * 1.6);
+      for (const [s, d] of [['l', 1], ['r', -1]] as const) this.bend(`clavicle_${s}`, 0, 0, 1, d * 0.12 * w);
+      hand('l', -0.07, 0.7, 0.15 + f * 0.3); hand('r', 0.075, 0.665, 0.172 - f * 0.3);
+    } else if (h === 'chauffer') {
+      const r = Math.sin(u * 16) * 0.01; this.bend('spine_01', 1, 0, 0, 0.05 * w);
+      hand('l', 0.085, 0.6 + r, 0.255); hand('r', -0.085, 0.6 - r, 0.255);
+      for (const s of ['l', 'r']) this.bend(`hand_${s}`, 1, 0, 0, -0.75 * w);
+    } else if (h === 'neige') {
+      hand('l', 0.12, 0.64, 0.24); this.bend('spine_03', 1, 0, 0, -0.06 * w);
+    }
+  }
   /** Où tenir un objet devant soi, dans le monde. */
   held(out: THREE.Vector3) { return this.root.localToWorld(out.set(0, this.height * 0.665, this.height * 0.235)); }
   side(out: THREE.Vector3) { return this.root.localToWorld(out.set(this.height * 0.165, this.height * 0.62, this.height * 0.2)); }
@@ -213,8 +296,8 @@ export class Body {
   private kept: [THREE.Object3D, THREE.Quaternion][] = [];
   /** défait les ajustements de l'image précédente avant de rejouer l'animation */
   private restore() { for (const [b, q] of this.kept) b.quaternion.copy(q); this.kept.length = 0; }
-  /** Amène une main à un point du monde : épaule et coude pivotent, la main garde son orientation. */
-  reach(side: 'l' | 'r', to: THREE.Vector3, weight: number) {
+  /** Amène une main à un point du monde : épaule et coude pivotent. La main garde son orientation, ou suit l'avant-bras (follow = 1). */
+  reach(side: 'l' | 'r', to: THREE.Vector3, weight: number, follow = 0) {
     if (weight <= 0.001) return;
     const [up, low, hand] = ['upperarm', 'lowerarm', 'hand'].map((b) => this.bones.get(`${b}_${side}`)!);
     for (const b of [up, low, hand]) if (!this.kept.some(([o]) => o === b)) this.kept.push([b, b.quaternion.clone()]);
@@ -228,8 +311,8 @@ export class Body {
     if (axis.lengthSq() < 1e-8) axis.copy(this.dir(1, 0, 0)); else axis.normalize();
     turn(low, new THREE.Quaternion().setFromAxisAngle(axis, want - now));
     turn(up, new THREE.Quaternion().setFromUnitVectors(P(hand).sub(a).normalize(), t.clone().sub(a).normalize()));
-    const p = Q(hand.parent!);
-    hand.quaternion.copy(p.invert().multiply(palm));
+    const p = Q(hand.parent!), loose = hand.quaternion.clone();
+    hand.quaternion.copy(p.invert().multiply(palm)); if (follow) hand.quaternion.slerp(loose, follow);
     hand.updateMatrixWorld(true);
   }
 }

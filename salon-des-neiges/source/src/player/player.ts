@@ -16,6 +16,7 @@ export class Player {
   private probe = makeProbe();
   private taken = 1;
   private clock = 0;
+  private was = Math.PI;
   /** à l'ombre d'un sapin, 0 à 1 */
   shade = 0;
 
@@ -64,6 +65,10 @@ export class Player {
     this.clock += dt;
     probeAt({ x: this.root.position.x, y: 1.1, z: this.root.position.z }, this.probe, this.shade);
     b.probe.up.value.copy(this.probe.up.value); b.probe.down.value.copy(this.probe.down.value); b.probe.sun.value.copy(this.probe.sun.value);
+    // on penche dans les virages, d'autant plus qu'on va vite
+    let d = (this.heading - this.was) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.was = this.heading;
+    const lean = this.pose === 'walk' || this.pose === 'run' ? THREE.MathUtils.clamp((d / Math.max(dt, 0.004)) * this.speed * 0.022, -0.2, 0.2) : 0;
+    b.lean += (lean - b.lean) * (1 - Math.exp(-dt * 7));
     this.root.updateMatrixWorld();
     b.update(dt);
     if (this.item) {
