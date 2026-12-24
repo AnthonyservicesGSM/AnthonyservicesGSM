@@ -4,7 +4,7 @@ import { CAT_NAME_MAX, MEMORY_MAX, tidy } from './memory.ts';
 
 export type CatAction = 'aucune' | 'cheminee_allumer' | 'cheminee_eteindre' | 'train_marche' | 'train_arret' | 'me_guider' | 'temps_restant' | 'venir' | 'dormir';
 export type Context = { player: string; cat: string; memories: string[]; left: string; over: boolean; food: number; fire: boolean; train: boolean };
-export type Reply = { text: string; action: CatAction; place?: Place; /** à retenir */ memory?: string; /** nouveau nom du chat */ rename?: string; forget?: boolean };
+export type Reply = { text: string; action: CatAction; place?: Place; /** à retenir */ memory?: string; /** nom proposé, à valider dans le champ du nom */ rename?: string; forget?: boolean };
 
 export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 const PLACES: [RegExp, Place][] = [
@@ -36,7 +36,7 @@ export function answer(message: string, c: Context): Reply {
   const p = plain(message), has = (r: RegExp) => r.test(p), say = (list: string[], action: CatAction = 'aucune', more: Partial<Reply> = {}): Reply => ({ text: pick(list), action, ...more });
   const known = learn(message);
   if (known.forget) return say(['D’accord, j’efface tout. Ma tête est légère comme un flocon.'], 'aucune', known);
-  if (known.rename) return say([`${known.rename}… Oui, ça me va bien. Miaou !`, `Je m’appelle ${known.rename}. Je le retiens.`], 'aucune', known);
+  if (known.rename) return say([`${known.rename} ? Ça me plaît. Valide dans le champ « Son nom » et je le garde.`], 'aucune', known);
   if (has(/tu (te )?(souviens|rappelles)|que sais-tu de moi|qu'est-ce que tu sais/) && has(/\?|moi|souviens/)) return c.memories.length ? say([`Je me souviens de ça : « ${c.memories.at(-1)} ».`]) : say(['Pas encore de souvenir. Dis-moi « souviens-toi que… » et je garderai la phrase.']);
   if (has(/quel(le)? heure|combien de temps|temps (qu'il )?reste|minuit|compte a rebours|nouvel an|encore longtemps/) && !has(/montre|emmene|guide/)) return say([c.over ? 'Minuit est passé. Bonne année !' : 'Je regarde l’horloge au-dessus du feu.'], 'temps_restant');
   if (has(/(eteins|eteindre|coupe|arrete).*(chemine|feu)/)) return say([c.fire ? 'Pffft. Voilà, plus de flammes. Garde-moi une place sous la couverture.' : 'Il est déjà éteint.'], 'cheminee_eteindre');

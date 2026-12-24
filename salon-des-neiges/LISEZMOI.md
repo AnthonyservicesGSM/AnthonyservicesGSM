@@ -23,13 +23,15 @@ Approchez-vous d'un objet : son panneau s'ouvre tout seul. Il se ferme avec la c
 
 ## Le chat
 
-Un chat blanc vit dans le salon. À moins d'un mètre et demi, une bulle s'ouvre au-dessus de sa tête : donnez-lui un nom, écrivez-lui, ou caressez-le (Triangle). Il retient ce que vous lui confiez (« souviens-toi que… », « j'aime… »). La liste se lit et s'efface dans Réglages, Mémoire.
+Un chat blanc vit dans le salon. À moins d'un mètre et demi, une bulle s'ouvre au-dessus de sa tête : donnez-lui un nom, écrivez-lui, ou caressez-le (Triangle). Le nom (20 caractères) et le message (300) ont chacun leur champ ; « Renommer » change le nom à tout moment. Pendant qu'on écrit, les touches du jeu sont coupées et le chat attend. Il retient ce que vous lui confiez (« souviens-toi que… », « j'aime… »). La liste se lit et s'efface dans Réglages, Mémoire.
 
 Vous pouvez lui demander : « emmène-moi à la cuisine », « viens », « va dormir », « allume le feu », « éteins le feu », « arrête le train », « combien de temps il reste ? ». Ses gamelles sont dans la cuisine, au pied du mur de gauche en entrant : à vous de les remplir.
 
 ### Son intelligence artificielle
 
 Le site envoie le message au programme Cloudflare (`serveur/worker.js`), qui interroge Gemini. La clé reste chez Cloudflare, dans le secret `CLE_API_IA` : elle n'est ni dans le site, ni dans ce dépôt. Le site ne connaît que l'adresse du programme, écrite dans `source/src/cat/ai.ts`. Si l'IA ne répond pas, le chat utilise ses phrases prêtes et obéit quand même.
+
+Pour savoir pourquoi l'IA se tait : ouvrir le site avec `?test=1`, puis « Tester l'IA ». Le panneau montre le code HTTP, la `source`, la `raison`, et le détail donné par Google (Worker version 2).
 
 Le message, le nom du chat, ses souvenirs et les six dernières phrases partent chez Google : la bulle prévient de ne rien écrire de privé. `serveur/worker.js` est une copie de référence : la modifier ici ne change rien en ligne, il faut la recoller dans Cloudflare.
 

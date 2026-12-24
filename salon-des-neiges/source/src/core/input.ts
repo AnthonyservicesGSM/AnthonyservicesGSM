@@ -25,11 +25,14 @@ export class Input {
 
   constructor(surface: HTMLElement, ui: { stick: HTMLElement; knob: HTMLElement; pads: Record<Key, HTMLElement> }) {
     const typing = (e: Event) => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? '');
+    // on commence à écrire : plus aucune touche ne fait marcher le personnage, même restée enfoncée
+    window.addEventListener('focusin', (e) => { if (typing(e)) { this.keys.clear(); this.held.clear(); } });
     const gesture = () => this.onGesture();
     for (const t of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(t, gesture, { passive: true });
     window.addEventListener('keydown', (e) => {
       if (typing(e)) { if (e.code === 'Escape' && this.enabled) { (e.target as HTMLElement).blur(); this.onKey('circle'); } return; }
-      if (!this.enabled) return;
+      // Cmd+C, Ctrl+R… : raccourcis du navigateur (sur Mac, le relâchement de la lettre n'est jamais signalé)
+      if (!this.enabled || e.metaKey || e.ctrlKey || e.altKey) return;
       this.setMode(false);
       const k = CODES[e.code], onButton = (e.target as HTMLElement)?.closest?.('button, a, label');
       // Entrée, Espace et Tab gardent leur rôle normal dans un panneau
