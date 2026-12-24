@@ -2,7 +2,7 @@
 import type { Place } from './brain.ts';
 import { CAT_NAME_MAX, MEMORY_MAX, tidy } from './memory.ts';
 
-export type CatAction = 'aucune' | 'cheminee_allumer' | 'cheminee_eteindre' | 'train_marche' | 'train_arret' | 'me_guider' | 'temps_restant' | 'venir' | 'dormir';
+export type CatAction = 'aucune' | 'cheminee_allumer' | 'cheminee_eteindre' | 'train_marche' | 'train_arret' | 'me_guider' | 'temps_restant' | 'venir' | 'dormir' | 'musique_lire' | 'musique_pause' | 'meteo_neige' | 'meteo_soleil' | 'meteo_pluie' | 'meteo_fonte';
 export type Context = { player: string; cat: string; memories: string[]; left: string; over: boolean; food: number; fire: boolean; train: boolean };
 export type Reply = { text: string; action: CatAction; place?: Place; /** à retenir */ memory?: string; /** nom proposé, à valider dans le champ du nom */ rename?: string; forget?: boolean };
 
@@ -43,6 +43,12 @@ export function answer(message: string, c: Context): Reply {
   if (has(/(allume|rallume|allumer|mets|ravive|attise).*(chemine|feu)/)) return say([c.fire ? 'Il brûle déjà, viens te réchauffer.' : 'Et voilà les flammes. Mon endroit préféré.'], 'cheminee_allumer');
   if (has(/(arrete|stop|coupe|eteins).*train/)) return say([c.train ? 'Tchou… terminus. Le train se repose.' : 'Il est déjà à l’arrêt.'], 'train_arret');
   if (has(/(demarre|lance|allume|mets|fais).*train/)) return say([c.train ? 'Il roule déjà. J’essaie de ne pas lui courir après.' : 'En voiture ! Je le surveille, promis.'], 'train_marche');
+  if (has(/(pause|arrete|stop|coupe|eteins|tais).*(musique|chanson|morceau|son)\b/)) return say(['Chut… On n’entend plus que le feu.'], 'musique_pause');
+  if (has(/(mets|lance|joue|lis|allume|remets).*(musique|chanson|morceau)/)) return say(['Bonne idée, un peu de musique.', 'Je bouge déjà la queue en rythme.'], 'musique_lire');
+  if (has(/(mets|fais|je veux|change|envie).*(soleil|beau temps)|\bbeau temps\b/)) return say(['Voilà le soleil. Je vais m’étaler devant la baie.'], 'meteo_soleil');
+  if (has(/(mets|fais|je veux|change|envie).*(pluie|pleuvoir)/)) return say(['De la pluie ? Je reste au sec, moi.'], 'meteo_pluie');
+  if (has(/(fais|fait).*fondre|\bfonte\b/)) return say(['La neige va fondre. Attention aux flaques.'], 'meteo_fonte');
+  if (has(/(mets|fais|je veux|change|envie).*(neiger|neige)\b/)) return say(['Que la neige tombe. J’adore suivre les flocons.'], 'meteo_neige');
   if (has(/guide|emmene|montre|conduis|ou est|ou sont|ou se trouve|chemin/)) { const place = placeIn(p); return say([`Suis-moi, je t’emmène voir ${PLACE_NAMES[place]}.`], 'me_guider', { place }); }
   if (has(/\b(viens|approche|suis-moi|ici)\b/)) return say(['J’arrive !', 'Me voilà.'], 'venir');
   if (has(/\b(dors|dormir|dodo|couche|bonne nuit|repose)\b/)) return say(['Bonne idée. Mon panier m’appelle.', 'Bonne nuit. Réveille-moi avant minuit.'], 'dormir');
