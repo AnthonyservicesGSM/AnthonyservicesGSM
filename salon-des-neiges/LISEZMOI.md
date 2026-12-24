@@ -50,6 +50,12 @@ Approchez-vous du piano, puis Carré : 88 touches, au doigt, à la souris ou au 
 
 Le bouton note, en haut, ouvre « Mes musiques ». « Ajouter des musiques » prend des fichiers audio de l'appareil. Ils restent dans le navigateur de cet appareil et ne sont jamais envoyés. Le site ne contient aucun morceau. Si la mémoire est pleine, le morceau se lit quand même, le temps de la visite.
 
+## Le bonhomme de neige
+
+Dehors, quand il y a assez de neige, touchez **Boule**, puis marchez : la boule roule et grossit. L'anneau au sol est rouge tant qu'elle ne peut pas être posée, bleu quand la place est bonne. Posez la base, empilez le ventre puis la tête.
+
+Pour le décorer : la carotte est dans le frigo, les boutons, l'écharpe et le chapeau dans les tiroirs de la cuisine, et deux branches (les bras) sont au sol tout près. Il est gardé sur votre appareil, il rapetisse au dégel et reprend sa taille quand la neige revient. **Défaire** l'enlève après confirmation.
+
 ## Voir le final sans attendre minuit
 
 Ajoutez `?test=1` à la fin de l'adresse :

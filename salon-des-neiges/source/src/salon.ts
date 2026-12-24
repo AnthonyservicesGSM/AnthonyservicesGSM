@@ -41,6 +41,7 @@ import { FollowCamera, type Shot } from './player/camera.ts';
 import { Piano } from './music/piano.ts';
 import { PianoVoice } from './music/voice.ts';
 import { ears, Jukebox, speaker } from './music/jukebox.ts';
+import { Snowman } from './snow/snowman.ts';
 import { PianoKeys } from './ui/keys.ts';
 import { musicPanel } from './ui/music-panel.ts';
 
@@ -84,7 +85,8 @@ export class Salon {
   readonly keys = new PianoKeys();
   readonly jukebox = new Jukebox(() => this.sound.engine);
   private voice: PianoVoice | null = null;
-  private outside!: Outside; private fire!: Fire; private count!: Countdown;
+  private outside!: Outside;
+  snowman!: Snowman; private fire!: Fire; private count!: Countdown;
   cat!: Cat;
   kitchen!: Kitchen;
   private bubble = new Bubble();
@@ -153,7 +155,11 @@ export class Salon {
       stand: (x, z, face) => { this.goal = { x, z, face, t: 1.6 }; },
     });
     const extra = decor();
-    scene.add(this.door.group, this.piano.group, house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
+    this.snowman = new Snowman({
+      sound: this.sound, gesture: () => this.gesture('put'), toast: (t, i) => this.ui.toast(t, i), hand: () => (this.wishes.carried ? 'choco' : this.kitchen.state.hand), spend: () => { this.kitchen.state.tidy(); },
+      confirm: (yes) => this.ui.confirm('Défaire le bonhomme ?', 'Il redeviendra de la neige.', 'Défaire', yes), you: () => ({ x: this.physics.pos.x, z: this.physics.pos.z, heading: this.player.heading }),
+    }, this.outside);
+    scene.add(this.snowman.group, this.door.group, this.piano.group, house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
     this.lights(q.shadow);
     const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...cat.things.statics, ...this.count.group.children as THREE.Mesh[]];
     this.door.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
@@ -218,7 +224,7 @@ export class Salon {
     const cam = new THREE.CubeCamera(0.1, 80, rt);
     cam.position.set(0, 2.1, 0);
     this.scene.add(cam);
-    this.outside.glass.visible = false;
+    this.outside.glass.visible = this.door.group.visible = false;
     shared.uStaticOn.value = 0;
     shared.uDay.value = sunlight(new Date(this.clock.now()));
     shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value);
@@ -232,7 +238,7 @@ export class Salon {
     this.scene.environment = pm.fromCubemap(rt.texture).texture;
     before?.dispose();
     this.outside.setReflection(rt.texture);
-    this.outside.glass.visible = this.player.root.visible = this.train.group.visible = this.cat.model.root.visible = this.kitchen.group.visible = true;
+    this.outside.glass.visible = this.door.group.visible = this.player.root.visible = this.train.group.visible = this.cat.model.root.visible = this.kitchen.group.visible = true;
     this.scene.remove(cam);
   }
   private compose() {
@@ -440,7 +446,7 @@ export class Salon {
     }) });
     n.add({ id: 'piano', name: 'Piano', distance: (x, z) => Math.min(foot('piano')(x, z), foot('bench')(x, z) + 0.25), target: at(PIANO.x, PIANO.z), panel: () => ({ key: 'piano', icon: 'note', tip: 'Le piano vous attend : 88 touches', actions: [{ key: 'square', label: 'Jouer du piano', short: 'Jouer', run: () => { if (this.kitchen.state.hand || this.wishes.carried) { this.ui.toast('Posez d’abord ce que vous tenez', 'warn'); return; } this.sit(bench(this.physics.pos.x > PIANO.x)); } }, { key: 'triangle', label: 'Mes musiques', short: 'Musiques', run: () => this.music() }] }) });
     n.add({ id: 'plaque', name: 'Plaque', distance: (x, z) => Math.hypot(x - PLAQUE.x, Math.max(0, PLAQUE.z - z - 0.05)), target: at(PLAQUE.x, PLAQUE.z), panel: () => ({ key: 'plaque', icon: 'insta', tip: 'Teddy sur Instagram : @_teddy_flex', actions: [{ key: 'square', label: 'Ouvrir Instagram', short: 'Ouvrir', run: () => { window.open(INSTAGRAM, '_blank', 'noopener,noreferrer'); } }] }) });
-    for (const i of this.kitchen.interactables()) n.add(i);
+    for (const i of [...this.kitchen.interactables(), ...this.snowman.interactables()]) n.add(i);
     n.add({ id: 'cat', name: 'Chat', open: 1.5, close: 2, bonus: 0.7, distance: (x, z) => Math.hypot(this.cat.brain.x - x, this.cat.brain.z - z), target: () => this.cat.brain, panel: () => ({ key: 'cat', icon: 'info', tip: '', actions: [] }) });
     n.add({ id: 'bowls', name: 'Gamelles', distance: foot('bowls'), target: at(byId('bowls').x, byId('bowls').z), panel: () => {
       const b = this.cat.brain, name = this.store.data.cat.name || 'le chat', food = b.food > 0.7, water = b.water > 0.7, bag = this.kitchen.state.hand === 'catfood';
@@ -488,7 +494,8 @@ export class Salon {
     const d = new Date(now), evening = d.getDate() % 2 === 0 || d.getMonth() === 11 && d.getDate() > 23 || d.getMonth() === 0 && d.getDate() < 3 ? 1 : 0;
     this.outside.update(evening);
     this.player.shade = this.outside.shadeAt(p.x, p.z);
-    this.outside.figures([{ x: p.x, z: p.z, w: 0.44, h: 1.65 }, { x: c.x, z: c.z, w: 0.22, h: 0.42 }]);
+    const man = this.snowman.shape, ball = this.snowman.state.roll;
+    this.outside.figures([{ x: p.x, z: p.z, w: 0.44, h: 1.65 }, { x: c.x, z: c.z, w: 0.22, h: 0.42 }, ...(man ? [{ x: man.x, z: man.z, w: man.r * 1.8, h: man.h }] : []), ...(ball ? [{ x: ball.x, z: ball.z, w: ball.r * 2, h: ball.r * 2 }] : [])]);
     this.sound.weather(dt, { out: isOut(this.camera.camera.position.z), open: this.door.open, rain: w.rain * k, blow: Math.max(w.flakes, w.grey) });
     return out;
   }
@@ -659,9 +666,11 @@ export class Salon {
     this.physics.setCars(this.train.positions());
     this.physics.step();
     this.kitchen.update(dt, p);
-    this.player.hold(this.kitchen.held, this.kitchen.state.hand ? GRIP[this.kitchen.state.hand] : 0);
-    const got = this.kitchen.label();
-    this.ui.hand(got, () => this.kitchen.drink(), () => this.kitchen.tidy());
+    const snow = this.snowman, twig = snow.twig;
+    snow.update(dt, shared.uCover.value);
+    this.physics.setExtra('bonhomme', snow.shape);
+    this.player.hold(this.kitchen.held ?? twig, this.kitchen.state.hand ? GRIP[this.kitchen.state.hand] : 0);
+    this.ui.hand(this.kitchen.label() ?? (twig ? { name: 'Branche', drink: false } : null), () => this.kitchen.drink(), () => { if (twig) snow.drop(); else this.kitchen.tidy(); });
     this.cat.brain.attention = this.bubble.open; this.cat.brain.listening = this.bubble.typing;
     this.cat.brain.fire = this.fire.on;
     this.cat.update(dt, p);
@@ -745,7 +754,7 @@ export class Salon {
     if (this.chat && this.cat.brain.busyWalking && !this.bubble.typing) this.chat = null;
     if (l > 0.05 && this.bubble.typing) this.bubble.blur(); // manette ou joystick : on repart
     if (free && l > 0.05) {
-      const want = (this.input.run ? RUN : WALK) * Math.min(1, l);
+      const want = (this.snowman.state.roll ? 1.15 : this.input.run ? RUN : WALK) * Math.min(1, l);
       this.speed += (want - this.speed) * (1 - Math.exp(-dt * 9));
       const { yaw } = this.camera, dx = m.x * Math.cos(yaw) - m.y * Math.sin(yaw), dz = -m.x * Math.sin(yaw) - m.y * Math.cos(yaw), k = Math.hypot(dx, dz);
       const done = this.physics.move((dx / k) * this.speed * dt, (dz / k) * this.speed * dt);
@@ -803,6 +812,13 @@ export class Salon {
     if (this.mode === 'leaving' && sidle(seat.stand)) { this.mode = 'free'; this.near.dismiss(); }
     const hands = pl.body?.keys; if (hands) { this.piano.hand('l', hands.l); this.piano.hand('r', hands.r); }
     if (this.mode === 'seated') pose = 'sit';
+    // la boule de neige roule devant lui, et le retient si elle bute
+    const back = this.mode === 'free' ? this.snowman.push({ x: p.x, z: p.z, heading: pl.heading }) : null;
+    if (back) this.physics.move(back.x, back.z);
+    if (pl.body && this.mode === 'free') {
+      const b = pl.body, on = this.snowman.state.roll !== null; b.pushing = on; this.camera.over = on || this.near.current?.id === 'snowman';
+      if (on) { b.keys ??= { l: new THREE.Vector3(), r: new THREE.Vector3() }; this.snowman.hands(b.keys.l, b.keys.r, pl.heading); } else b.keys = null;
+    }
     this.piano.update(dt);
     this.feel(l > 0.05);
     pl.setPose(pose, speed);
@@ -846,6 +862,7 @@ export class Salon {
     if (this.mode !== 'free') { this.hideCat(); return; }
     // on lui écrit : la bulle reste ouverte, quoi qu'il se passe autour
     if (this.bubble.open && this.bubble.typing && !this.ui.busy) { this.showCat(); this.follow(); return; }
+    if (this.snowman.state.roll && !this.ui.busy) { this.hideCat(); this.ui.show(this.snowman.rollPanel()); return; }
     const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close || this.chat !== null || this.kitchen.view !== null);
     if (this.ui.busy) { this.hideCat(); return; }
     if (c?.id === 'cat') { this.ui.hide(); this.close = false; this.showCat(); if (this.still > 0.7 && !this.own && !this.cat.brain.busyWalking) this.talkView(); this.follow(); return; }

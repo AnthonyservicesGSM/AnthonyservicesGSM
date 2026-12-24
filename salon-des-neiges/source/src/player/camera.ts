@@ -25,6 +25,9 @@ export class FollowCamera {
   private goal = { x: 0, y: 0 };
   /** grand-angle doux */
   wide = true;
+  /** vue plus haute et de côté, pour voir la boule de neige poussée */
+  over = false;
+  private above = 0;
   /** décale l'image (en pixels) pour laisser la place à un panneau */
   pan(to: { x: number; y: number } | null) { this.goal = to ?? { x: 0, y: 0 }; }
   resize(w: number, h: number) {
@@ -72,14 +75,15 @@ export class FollowCamera {
     const free = physics.sight(this.focus, back, DIST);
     // un obstacle rapproche la caméra aussitôt ; elle recule ensuite sans à-coup
     this.dist = !this.started || free < this.dist ? free : this.dist + (free - this.dist) * (1 - Math.exp(-dt * 4));
+    this.above += ((this.over ? 1 : 0) - this.above) * (1 - Math.exp(-dt * 3));
     const near = 1 - Math.min(1, this.dist / 1.9);
     // de près, on passe par-dessus l'épaule
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const shift = near > 0 ? Math.min(0.72 * near * Math.min(1, Math.max(0.3, this.camera.aspect * 0.7)), Math.max(0, physics.sight(this.focus, right, 0.8) - 0.05)) : 0;
-    const lift = near * 0.42;
-    this.aim.position.copy(this.focus).addScaledVector(back, this.dist).addScaledVector(right, shift);
+    const lift = near * 0.42 + this.above * 0.95;
+    this.aim.position.copy(this.focus).addScaledVector(back, this.dist).addScaledVector(right, shift + this.above * 0.95);
     this.aim.position.y += Math.max(0, physics.sight(this.aim.position, { x: 0, y: 1, z: 0 }, lift + 0.01) - 0.01);
-    const look = this.focus.clone().addScaledVector(right, shift).addScaledVector(back, -1.2 - near * 3);
+    const look = this.focus.clone().addScaledVector(right, shift + this.above * 0.3).addScaledVector(back, -1.2 - near * 3);
     if (this.shot) {
       this.shotT += dt;
       const s = this.shot, dr = s.drift ?? [0, 0, 0], k = Math.min(this.shotT, 24);

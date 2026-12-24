@@ -47,6 +47,9 @@ export class Body {
   /** au piano : où poser les mains, dans le monde */
   keys: { l: THREE.Vector3; r: THREE.Vector3 } | null = null;
   private playing = 0;
+  /** pousse une boule de neige : penché en avant */
+  pushing = false;
+  private stoop = 0;
   /** gestes spontanés, regard et inclinaison */
   readonly moods = new Moods();
   sense: Sense = { calm: false, cold: false, fire: false, cat: false, snow: false, tree: false };
@@ -208,7 +211,7 @@ export class Body {
     // assis, les mains se posent sur les cuisses sans s'y enfoncer
     const seated = Math.max(this.legs.sit.getEffectiveWeight(), this.once.getEffectiveWeight() * THREE.MathUtils.smoothstep(this.once.time / this.once.getClip().duration, 0.4, 0.8));
     this.playing += ((this.keys ? 1 : 0) - this.playing) * k;
-    if (this.keys) for (const s of ['l', 'r'] as const) this.reach(s, this.keys[s].clone().add(this.dir(0, 0.045, -0.1)), this.playing);
+    if (this.keys) for (const s of ['l', 'r'] as const) this.reach(s, this.keys[s].clone().add(this.pushing ? this.dir(0, 0, -0.06) : this.dir(0, 0.045, -0.1)), this.playing);
     else if (seated > 0.02 && !act) for (const s of ['l', 'r'] as const) this.reach(s, this.spot(`hand_${s}`).add(new THREE.Vector3(0, 0.05, 0)), seated);
     // en buvant, la main va jusqu'aux lèvres
     const sip = this.arms.drink.getEffectiveWeight();
@@ -242,6 +245,8 @@ export class Body {
     const air = Math.sin(t);
     this.bend('spine_02', 1, 0, 0, -0.012 * air); this.bend('spine_03', 1, 0, 0, -0.016 * air);
     for (const [s, d] of [['l', 1], ['r', -1]] as const) this.bend(`clavicle_${s}`, 0, 0, 1, d * 0.018 * air);
+    this.stoop += ((this.pushing ? 1 : 0) - this.stoop) * (1 - Math.exp(-dt * 6));
+    if (this.stoop > 0.01) { this.bend('spine_01', 1, 0, 0, 0.42 * this.stoop); this.bend('spine_02', 1, 0, 0, 0.24 * this.stoop); this.bend('head', 1, 0, 0, -0.45 * this.stoop); }
     this.bend('spine_01', 0, 0, 1, -this.lean * 0.6); this.bend('spine_02', 0, 0, 1, -this.lean * 0.4); this.bend('head', 0, 0, 1, this.lean * 0.5);
     // le regard : tête et cou, jamais au-delà du naturel
     let yaw = 0, pitch = 0;
