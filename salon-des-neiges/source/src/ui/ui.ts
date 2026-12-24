@@ -80,6 +80,7 @@ export class UI {
     for (const b of document.querySelectorAll<HTMLElement>('#pads button')) { const k = b.dataset.key as Key; b.append(icon(KEYS[k]), el('small', {})); this.pads[k] = b; }
     $('#tip').append(this.tipIcon, this.tipText, el('button', { type: 'button', class: 'x', 'aria-label': 'Fermer le message', click: () => this.closeTip() }, icon(ICONS.x)));
     $('#btn-settings').append(icon(ICONS.gear));
+    $('#btn-music').append(icon(ICONS.note));
     $('#btn-insta').append(icon(ICONS.insta));
     const vv = window.visualViewport;
     const fit = () => {
@@ -172,6 +173,8 @@ export class UI {
     this.lights();
     this.fit();
   }
+  /** une fenêtre dont le contenu vit ailleurs */
+  sheet(key: `!${string}`, title: string, body: Node[], cancel: () => void) { this.render(key, title, body, [], cancel); }
   /** touches utiles sans panneau : la bulle du chat */
   private extra: Partial<Record<Key, string>> = {};
   hint(o: Partial<Record<Key, string>>) { if (JSON.stringify(o) !== JSON.stringify(this.extra)) { this.extra = o; this.lights(); } }

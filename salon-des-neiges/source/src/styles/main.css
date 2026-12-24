@@ -72,7 +72,7 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 #tip.on { opacity: 1; visibility: visible; transform: none; }
 #tip i { flex: none; color: var(--bleu); } #tip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tip .x { flex: none; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--encre-2); display: grid; place-items: center; cursor: pointer; } #tip.on .x { pointer-events: auto; } #tip .x svg { width: 18px; height: 18px; }
-@media (min-aspect-ratio: 1/1) { #tip { max-width: min(420px, calc(100vw - 314px - var(--sl) - var(--sr))); top: calc(var(--bord) + var(--st)); left: calc(142px + var(--sl)); right: calc(172px + var(--sr)); } }
+@media (min-aspect-ratio: 1/1) { #tip { max-width: min(420px, calc(100vw - 366px - var(--sl) - var(--sr))); top: calc(var(--bord) + var(--st)); left: calc(142px + var(--sl)); right: calc(224px + var(--sr)); } }
 body.cinema #tip { visibility: hidden; }
 /* souris et clavier : ce qu'on peut faire ici */
 #todo { position: absolute; left: 50%; bottom: calc(16px + var(--sb)); transform: translateX(-50%); display: flex; gap: 8px; white-space: nowrap; }
@@ -81,6 +81,26 @@ body.cinema #tip { visibility: hidden; }
 #hud:has(#todo:not([hidden])) #keys, .quiet #keys { opacity: 0; }
 #keys { position: absolute; left: calc(18px + var(--sl)); bottom: calc(16px + var(--sb)); margin: 0; padding: 7px 14px; border-radius: 14px; background: rgba(255, 255, 255, .86); font-size: 14px; color: var(--encre-2); transition: opacity 1s; pointer-events: none; }
 #keys b { color: var(--encre); margin: 0 3px 0 12px; } #keys b:first-child { margin-left: 0; } #keys.gone { opacity: 0; }
+
+/* --------------------------------------------------------------- piano */
+#piano { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px calc(8px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl)); background: var(--blanc); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 26px rgba(20, 24, 58, .2); touch-action: none; }
+.piano #touch, .piano #keys, .piano #todo, .piano #hand { display: none; }
+.piano .panel { z-index: 2; }
+.bar2 { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 7px; }
+.bar2 b { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+.bar2 button { min-width: 44px; height: 44px; padding: 0 12px; display: grid; place-items: center; border: 1.5px solid var(--trait); border-radius: 14px; background: none; font-size: 16px; font-weight: 700; cursor: pointer; } .bar2 button[aria-pressed='true'] { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.keys { position: relative; height: clamp(104px, 25vh, 190px); max-width: 1100px; margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.keys i { position: absolute; top: 0; bottom: 0; border-radius: 0 0 8px 8px; font: 600 11px/1 Figtree, system-ui, sans-serif; color: var(--encre-2); }
+.keys .b { background: #fff; border: 1.5px solid var(--trait); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; } .keys .n { height: 60%; bottom: auto; background: var(--encre); z-index: 1; }
+.keys .on { background: var(--c); border-color: var(--c); color: #fff; }
+/* -------------------------------------------------------- mes musiques */
+.music .now { font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music .time { display: flex; align-items: center; gap: 10px; } .music .time input { flex: 1; min-width: 0; height: 32px; } .music .time small { color: var(--encre-2); font-variant-numeric: tabular-nums; }
+.deck { display: flex; justify-content: center; gap: 8px; } .deck button, .tracks li > button:last-child { width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.deck .go { background: var(--bleu); color: #fff; } .deck [aria-pressed='true'] { color: var(--rose); } .deck [aria-pressed='false'] { color: var(--encre-2); }
+.music .vol { display: flex; align-items: center; gap: 10px; } .music .vol input { flex: 1; }
+.music > .main { width: 100%; min-height: 46px; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 12px; background: var(--bleu); color: #fff; font-weight: 700; cursor: pointer; } .music > .main:disabled { opacity: .6; }
+.tracks { list-style: none; margin: 6px 0 0; padding: 0; } .tracks li { display: flex; align-items: center; border-top: 1.5px solid var(--trait); } .tracks li > button:first-child { flex: 1; min-width: 0; min-height: 46px; padding: 0 4px; border: 0; background: none; text-align: left; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } .tracks .on > button:first-child { color: var(--bleu); font-weight: 750; } .tracks svg { width: 18px; height: 18px; color: var(--encre-2); }
 
 /* ------------------------------------------------- commandes tactiles */
 #touch { position: absolute; inset: auto 0 0 0; height: 0; pointer-events: none !important; }
