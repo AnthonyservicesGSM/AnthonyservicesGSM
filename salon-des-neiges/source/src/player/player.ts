@@ -16,6 +16,8 @@ export class Player {
   private probe = makeProbe();
   private taken = 1;
   private clock = 0;
+  /** à l'ombre d'un sapin, 0 à 1 */
+  shade = 0;
 
   constructor() {
     this.root.rotation.y = this.heading;
@@ -60,8 +62,8 @@ export class Player {
     const b = this.body;
     if (!b) return;
     this.clock += dt;
-    probeAt({ x: this.root.position.x, y: 1.1, z: this.root.position.z }, this.probe);
-    b.probe.up.value.copy(this.probe.up.value); b.probe.down.value.copy(this.probe.down.value);
+    probeAt({ x: this.root.position.x, y: 1.1, z: this.root.position.z }, this.probe, this.shade);
+    b.probe.up.value.copy(this.probe.up.value); b.probe.down.value.copy(this.probe.down.value); b.probe.sun.value.copy(this.probe.sun.value);
     this.root.updateMatrixWorld();
     b.update(dt);
     if (this.item) {

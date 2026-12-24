@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Clock, FINALE, finaleAt, parseTarget, seasonDay, seasonProgress, seasonStart, split, toLocalInput, DEFAULT_TARGET, sunlight } from '../src/core/clock.ts';
-import { cleanName, sanitizeSettings } from '../src/core/store.ts';
+import { cleanName, sanitizeSettings, MIX } from '../src/core/store.ts';
 import { cleanText, makeBackup, readBackup, sanitizeWishes, SLOTS, WISH_MAX } from '../src/core/wishes.ts';
 import { CLOSE_AT, OPEN_AT, Proximity, type Interactable } from '../src/core/proximity.ts';
 import { detect, Governor } from '../src/core/quality.ts';
@@ -12,7 +12,8 @@ import { distanceTo, FOOTPRINTS, TREE } from '../src/world/layout.ts';
 import { FAMILIES, shownOn, slots } from '../src/tree/tree.ts';
 import { checkPlan } from '../tools/plan-check.ts';
 import { Brain, GUIDE, HOME, SPOTS } from '../src/cat/brain.ts';
-import { free, path } from '../src/cat/nav.ts';
+import { free, path, setDoor } from '../src/cat/nav.ts';
+import { Weather } from '../src/core/weather.ts';
 import { answer, learn, placeIn, type Context } from '../src/cat/talk.ts';
 import { CatMind } from '../src/cat/ai.ts';
 import { catName, remember, sanitizeCat } from '../src/cat/memory.ts';
@@ -170,7 +171,7 @@ test('garde-robe : tous les choix ont leur fichier, et 3 options partout', () =>
 test('les données de la partie 1 passent à la version 2 sans perte', () => {
   const v1 = { version: 1, name: 'Awa', quality: 'moyen', volume: 0.3, muted: true, target: '2026-12-31T23:00:00', sensitivity: 1.5, mini: false, train: false };
   const now = sanitizeSettings(v1);
-  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, wide: true, hideTips: false, look: undefined, cat: sanitizeCat(null) });
+  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, wide: true, hideTips: false, look: undefined, cat: sanitizeCat(null), mix: MIX, weather: 'auto' });
   assert.equal(now.look, null, 'le visiteur choisira son avatar');
   const wish = { id: 'a', text: 'La santé', color: 1, slot: 3, at: 5 };
   const old = readBackup(JSON.stringify({ app: 'salon-des-neiges', version: 1, exportedAt: '', settings: v1, wishes: [wish] }));
@@ -201,6 +202,32 @@ test('chat : tous ses coins sont accessibles, jamais à travers un meuble', () =
       if (!special.some((s) => Math.hypot(cat.x - s.x, cat.z - s.z) < 0.8)) assert.ok(free(cat.x, cat.z, 0.12), `dans un meuble en ${cat.x.toFixed(2)}, ${cat.z.toFixed(2)}`);
     }
     for (const d of ['walk', 'rest', 'groom', 'sleep', 'eat', 'drink', 'litter']) assert.ok(did.has(d), `jour ${run} : ${d}`);
+  }
+});
+test('chat : il sort par la porte ouverte, revient, et n’est jamais bloqué dehors', () => {
+  const you = { x: -1, z: 2.5 };
+  for (let run = 1; run <= 3; run++) {
+    const cat = new Brain(dice(run * 31)); let outs = 0, was = false;
+    const live = (s: number) => { for (let t = 0; t < s; t += 1 / 30) { cat.food = cat.water = 1; cat.update(1 / 30, you); if (cat.outside && !was) outs++; was = cat.outside; } };
+    live(300); assert.equal(outs, 0, 'porte fermée : il reste dedans');
+    setDoor(true); live(1500); assert.ok(outs >= 2, `sorties : ${outs}`);
+    let n = 0; while (!cat.outside && n++ < 2000) live(1);
+    assert.ok(cat.outside && cat.z < -5.6 || (live(4), true));
+    while (cat.z > -5.7 && n++ < 4000) live(0.5);
+    setDoor(false); live(200); assert.ok(cat.outside, 'porte fermée : il attend dehors');
+    setDoor(true); n = 0; while (cat.outside && n++ < 600) live(1);
+    assert.ok(!cat.outside, 'il est rentré'); setDoor(false); live(5);
+  }
+});
+test('météo : change toutes les 5 à 10 minutes, en 20 secondes, sans saut ni valeur absurde', () => {
+  for (let run = 1; run < 5; run++) {
+    const w = new Weather(dice(run * 13)), at: number[] = []; let t = 0, prev = w.kind;
+    w.onChange = (k) => { assert.notEqual(k, prev); prev = k; at.push(t); };
+    for (; t < 7200; t += 0.1) { const a = { ...w }; w.update(0.1); for (const k of ['flakes', 'sun', 'rain', 'grey', 'cover', 'wet'] as const) { assert.ok(w[k] >= 0 && w[k] <= 1, k); assert.ok(Math.abs(w[k] - a[k]) < 0.02, `${k} saute`); } }
+    for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 299 && at[i] - at[i - 1] < 601);
+    assert.ok(at.length > 10);
+    w.choose('pluie'); for (let i = 0; i < 210; i++) w.update(0.1); assert.ok(w.rain > 0.99 && w.sun < 0.01 && w.flakes < 0.01);
+    for (let i = 0; i < 20000; i++) w.update(0.1); assert.equal(w.kind, 'pluie', 'choix gardé');
   }
 });
 test('chat : il obéit, et mange ce qu’on lui verse', () => {

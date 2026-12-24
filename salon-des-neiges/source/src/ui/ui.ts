@@ -3,6 +3,8 @@ import type { Action, Key, PanelView, TipIcon } from '../core/proximity.ts';
 import { NAME_MAX, cleanName, type Quality, type Settings } from '../core/store.ts';
 import { CARD_COLORS, WISH_MAX, cleanText, type Wish } from '../core/wishes.ts';
 import type { Split } from '../core/clock.ts';
+import type { Bus } from '../core/audio.ts';
+import { KINDS, WEATHER_NAMES } from '../core/weather.ts';
 import { DEFAULT_LOOK, GENDERS, SKINS, SLOTS_OF, SLOT_KEYS, SLOT_NAMES, type Look } from '../player/wardrobe.ts';
 import { ICONS, KEYS } from './icons.ts';
 
@@ -36,7 +38,8 @@ export type MenuActions = {
   /** la caméra passe devant l'avatar pendant l'essayage */
   fitting: (on: boolean) => void;
 };
-type Tab = 'image' | 'tenue' | 'son' | 'date' | 'memoire';
+type Tab = 'image' | 'tenue' | 'son' | 'meteo' | 'date' | 'memoire';
+const MIX_NAMES: [Bus, string][] = [['music', 'Musique'], ['steps', 'Pas'], ['fire', 'Feu'], ['weather', 'Météo'], ['cat', 'Chat'], ['kitchen', 'Cuisine']];
 /** La cabine d'essayage de l'accueil. */
 export type Fitting = { start: () => void; stop: () => void; show: (l: Look) => Promise<void> };
 
@@ -302,7 +305,7 @@ export class UI {
   settings(m: MenuActions, tab: Tab = 'image') {
     const s = m.settings();
     m.fitting(tab === 'tenue');
-    const tabs = el('div', { class: 'tabs', role: 'tablist' }, ...([['image', 'Image'], ['tenue', 'Garde-robe'], ['son', 'Son'], ['date', 'Date'], ['memoire', 'Mémoire']] as const).map(([id, t]) =>
+    const tabs = el('div', { class: 'tabs', role: 'tablist' }, ...([['image', 'Image'], ['tenue', 'Tenue'], ['son', 'Son'], ['meteo', 'Météo'], ['date', 'Date'], ['memoire', 'Mémoire']] as const).map(([id, t]) =>
       el('button', { type: 'button', role: 'tab', 'aria-selected': String(id === tab), click: () => this.settings(m, id) }, t)));
     const range = (label: string, value: number, min: number, max: number, set: (v: number) => void) => el('label', { class: 'field' }, el('span', {}, label), el('input', { type: 'range', min, max, step: 0.05, value, input: (e) => set(Number((e.target as HTMLInputElement).value)) }));
     const check = (label: string, on: boolean, set: (v: boolean) => void) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, change: (e) => set((e.target as HTMLInputElement).checked) }), label);
@@ -314,7 +317,9 @@ export class UI {
     } else if (tab === 'tenue') {
       body.push(wardrobe(s.look ?? DEFAULT_LOOK, (look) => m.change({ look })));
     } else if (tab === 'son') {
-      body.push(range('Volume', s.volume, 0, 1, (v) => m.change({ volume: v, muted: false })), check('Couper le son', s.muted, (v) => m.change({ muted: v })));
+      body.push(range('Volume', s.volume, 0, 1, (v) => m.change({ volume: v, muted: false })), check('Couper le son', s.muted, (v) => m.change({ muted: v })), el('div', { class: 'mix' }, ...MIX_NAMES.map(([b, t]) => range(t, s.mix[b], 0, 1, (v) => m.change({ mix: { ...m.settings().mix, [b]: v } })))));
+    } else if (tab === 'meteo') {
+      body.push(el('div', { class: 'seg wrap', role: 'group', 'aria-label': 'Météo' }, ...(['auto', ...KINDS] as const).map((k) => el('button', { type: 'button', 'aria-pressed': String(s.weather === k), click: () => { m.change({ weather: k }); this.settings(m, 'meteo'); } }, k === 'auto' ? 'Auto' : WEATHER_NAMES[k]))), el('p', { class: 'muted' }, s.weather === 'auto' ? 'Le temps change toutes les 5 à 10 minutes.' : 'Le temps change en 20 secondes, puis reste.'));
     } else if (tab === 'date') {
       const input = el('input', { type: 'datetime-local', value: s.target.slice(0, 16), 'aria-label': 'Date et heure cible' });
       input.addEventListener('change', () => { if (input.value) { m.change({ target: `${input.value.slice(0, 16)}:00` }); this.toast('Compte à rebours mis à jour'); } });

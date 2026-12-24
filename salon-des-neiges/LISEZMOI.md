@@ -6,7 +6,7 @@ Un salon de Noël en 3D, moderne, blanc et coloré, en style dessin animé : le 
 
 ## Votre avatar
 
-À la première visite : votre prénom, puis Femme ou Homme, le teint, les cheveux, le haut, le short, les chaussures, ou la combinaison grand froid. Faites glisser l'avatar pour le tourner. Aux visites suivantes, « Continuer » vous ramène directement au salon. Pour changer de tenue plus tard : Réglages, Garde-robe.
+À la première visite : votre prénom, puis Femme ou Homme, le teint, les cheveux, le haut, le short, les chaussures, ou la combinaison grand froid. Faites glisser l'avatar pour le tourner. Aux visites suivantes, « Continuer » vous ramène directement au salon. Pour changer de tenue plus tard : Réglages, Tenue.
 
 ## Se déplacer
 

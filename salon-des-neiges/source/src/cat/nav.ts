@@ -1,15 +1,22 @@
 /** Chemins du chat : une grille sur le plan de la maison, jamais à travers un meuble. Sans 3D. */
-import { distanceTo, FOOTPRINTS, KITCHEN, OPENING, SALON, TRAIN, type Footprint } from '../world/layout.ts';
+import { BAY, distanceTo, FOOTPRINTS, KITCHEN, OPENING, SALON, TERRACE, TRAIN, WALL, type Footprint } from '../world/layout.ts';
 
 export type Point = { x: number; z: number };
 export const CAT_R = 0.2;
-const S = 0.1, X0 = SALON.x0, Z0 = SALON.z0, NX = Math.round((KITCHEN.x1 - X0) / S) + 1, NZ = Math.round((SALON.z1 - Z0) / S) + 1;
+const S = 0.1, X0 = SALON.x0, Z0 = -11.8, NX = Math.round((KITCHEN.x1 - X0) / S) + 1, NZ = Math.round((SALON.z1 - Z0) / S) + 1;
+/** la porte du jardin est-elle ouverte ? le chat ne la pousse pas */
+let doorOpen = false;
+export const setDoor = (open: boolean) => { if (open !== doorOpen) { doorOpen = open; grid = null; } };
+export const doorIsOpen = () => doorOpen;
 const inside = (x: number, z: number, m: number) =>
   (x > SALON.x0 + m && x < SALON.x1 - m && z > SALON.z0 + m && z < SALON.z1 - m) ||
   (x > KITCHEN.x0 + m && x < KITCHEN.x1 - m && z > KITCHEN.z0 + m && z < KITCHEN.z1 - m) ||
+  (x > SALON.x0 + m && x < KITCHEN.x1 - m && z > Z0 + m && z < SALON.z0 - WALL - m) ||
+  (doorOpen && x > BAY.doorX0 + 0.08 + m && x < BAY.doorX1 - m && z >= SALON.z0 - WALL - m && z <= SALON.z0 + m) ||
   (x >= SALON.x1 - m && x <= KITCHEN.x0 + m && z > OPENING.z0 + m && z < OPENING.z1 - m);
 // le train tourne autour du sapin : le chat contourne toute la voie
 const OBSTACLES: Footprint[] = FOOTPRINTS.filter((f) => f.solid || f.reserved).map((f) => (f.id === 'tree' ? { ...f, w: TRAIN.r * 2 + 0.24 } : f));
+for (const x of [TERRACE.x0 + 0.3, 1.9, TERRACE.x1 - 0.3]) OBSTACLES.push({ id: 'lantern', label: 'Lanterne', shape: 'cyl', x, z: TERRACE.z0 + 0.3, w: 0.28, d: 0.28, h: 0.4, solid: true });
 /** un chat peut-il se tenir ici ? */
 export const free = (x: number, z: number, r = CAT_R) => inside(x, z, r) && OBSTACLES.every((f) => distanceTo(f, x, z) >= r);
 let grid: Uint8Array | null = null;
