@@ -19,11 +19,11 @@ Un salon de Noël en 3D, moderne, blanc et coloré, en style dessin animé : le 
 | Annuler (Rond), courir si maintenu | Rond | Échap, Maj pour courir | Rond / B |
 | Mes vœux (Triangle) | Triangle | I | Triangle / Y |
 
-Approchez-vous d'un objet : son panneau s'ouvre tout seul. Il se ferme avec la croix, ou quand vous vous éloignez.
+Approchez-vous d'un objet : un message d'une ligne apparaît en haut, pendant 3 secondes. Il part aussi avec la croix, ou quand vous vous éloignez. Les actions possibles restent écrites dans les boutons (téléphone) ou en bas de l'écran (ordinateur). Réglages, Image, « Masquer les messages d'aide » enlève ces messages ; les confirmations restent.
 
 ## Le chat
 
-Un chat blanc vit dans le salon. À moins d'un mètre et demi, une bulle s'ouvre au-dessus de sa tête : donnez-lui un nom, écrivez-lui, ou caressez-le (Triangle). Le nom (20 caractères) et le message (300) ont chacun leur champ ; « Renommer » change le nom à tout moment. Pendant qu'on écrit, les touches du jeu sont coupées et le chat attend. Il retient ce que vous lui confiez (« souviens-toi que… », « j'aime… »). La liste se lit et s'efface dans Réglages, Mémoire.
+Un chat blanc vit dans le salon. À moins d'un mètre et demi, une bulle s'ouvre au-dessus de sa tête : donnez-lui un nom, écrivez-lui, ou caressez-le (Triangle). Le nom (20 caractères) et le message (300) ont chacun leur champ, un seul s'affiche à la fois ; le crayon passe au nom, à tout moment. Lui donner un nom n'est pas obligatoire. Pendant qu'on écrit, les touches du jeu sont coupées et le chat attend. Il retient ce que vous lui confiez (« souviens-toi que… », « j'aime… »). La liste se lit et s'efface dans Réglages, Mémoire.
 
 Vous pouvez lui demander : « emmène-moi à la cuisine », « viens », « va dormir », « allume le feu », « éteins le feu », « arrête le train », « combien de temps il reste ? ». Ses gamelles sont dans la cuisine, au pied du mur de gauche en entrant : à vous de les remplir.
 
@@ -107,7 +107,7 @@ salon-des-neiges/
     src/player/            avatars, garde-robe, joueur et caméra
     src/tree/              sapin, train, feux d'artifice
     src/core/              horloge, vœux, mémoire, commandes, collisions, qualité, sons
-    src/ui/                panneaux, réglages, mode test
+    src/ui/                messages, bulle du chat, réglages, mode test
     src/styles/main.css    apparence
     tests/                 vérifications automatiques
     tools/                 fabrication des fichiers de media/

@@ -17,6 +17,8 @@ export type Settings = {
   /** 0.4 à 2 */
   sensitivity: number;
   mini: boolean;
+  /** plus de messages d'aide : seulement les confirmations et les erreurs */
+  hideTips: boolean;
   train: boolean;
   /** grand-angle doux de la caméra */
   wide: boolean;
@@ -25,7 +27,7 @@ export type Settings = {
   /** le chat : son nom, ses souvenirs, ses gamelles */
   cat: CatData;
 };
-export const DEFAULTS: Settings = { version: DATA_VERSION, name: '', quality: 'auto', volume: 0.7, muted: false, target: DEFAULT_TARGET, sensitivity: 1, mini: true, train: true, wide: true, look: null, cat: CAT_DEFAULTS };
+export const DEFAULTS: Settings = { version: DATA_VERSION, name: '', quality: 'auto', volume: 0.7, muted: false, target: DEFAULT_TARGET, sensitivity: 1, mini: true, hideTips: false, train: true, wide: true, look: null, cat: CAT_DEFAULTS };
 
 export const cleanName = (s: string) => [...s.replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -42,6 +44,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     target: typeof o.target === 'string' && Number.isFinite(parseTarget(o.target)) ? o.target : DEFAULTS.target,
     sensitivity: num(o.sensitivity, 0.4, 2, 1),
     mini: o.mini !== false,
+    hideTips: o.hideTips === true,
     train: o.train !== false,
     wide: o.wide !== false,
     look: sanitizeLook(o.look),
