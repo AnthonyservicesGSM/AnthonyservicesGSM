@@ -26,6 +26,8 @@ import { Train } from './tree/train.ts';
 import { Fireworks } from './tree/fireworks.ts';
 import { Player } from './player/player.ts';
 import { Dressing, type Gesture } from './player/avatar.ts';
+import { Kitchen } from './kitchen/kitchen.ts';
+import { GRIP } from './kitchen/items.ts';
 import { Cat } from './cat/cat.ts';
 import { CatMind } from './cat/ai.ts';
 import { answer, greet, learn, placeNamed, type Context, type Reply } from './cat/talk.ts';
@@ -65,6 +67,7 @@ export class Salon {
   private near = new Proximity();
   private outside!: Outside; private fire!: Fire; private count!: Countdown;
   cat!: Cat;
+  kitchen!: Kitchen;
   private bubble = new Bubble();
   private tree!: Tree; private train!: Train; private works!: Fireworks;
   physics!: Physics; player!: Player;
@@ -122,8 +125,12 @@ export class Salon {
     cat.brain.onEat = () => this.keep({ food: cat.brain.food, water: cat.brain.water });
     cat.onPurr = () => this.sound.purr();
     cat.onLap = (eat) => { if (Math.hypot(cat.brain.x - this.physics.pos.x, cat.brain.z - this.physics.pos.z) < 3.5) { if (eat) this.sound.crunch(); else this.sound.lick(); } };
+    this.kitchen = new Kitchen({
+      sound: this.sound, gesture: (g) => this.player.gesture(g), toast: (t) => this.ui.toast(t), card: () => this.wishes.carried !== null,
+      stand: (x, z, face) => { this.goal = { x, z, face, t: 1.6 }; },
+    });
     const extra = decor();
-    scene.add(house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group);
+    scene.add(house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
     this.lights(q.shadow);
     const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...cat.things.statics, ...this.count.group.children as THREE.Mesh[]];
     this.capture(statics, q.cube, pm);
@@ -182,7 +189,7 @@ export class Salon {
    * pour les reflets des objets et de la vitre.
    */
   private capture(statics: THREE.Object3D[], size: number, pm: THREE.PMREMGenerator) {
-    this.player.root.visible = this.train.group.visible = this.cat.model.root.visible = false;
+    this.player.root.visible = this.train.group.visible = this.cat.model.root.visible = this.kitchen.group.visible = false;
     const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cam = new THREE.CubeCamera(0.1, 80, rt);
     cam.position.set(0, 2.1, 0);
@@ -201,7 +208,7 @@ export class Salon {
     this.scene.environment = pm.fromCubemap(rt.texture).texture;
     before?.dispose();
     this.outside.setReflection(rt.texture);
-    this.outside.glass.visible = this.player.root.visible = this.train.group.visible = this.cat.model.root.visible = true;
+    this.outside.glass.visible = this.player.root.visible = this.train.group.visible = this.cat.model.root.visible = this.kitchen.group.visible = true;
     this.scene.remove(cam);
   }
   private compose() {
@@ -324,6 +331,7 @@ export class Salon {
   private press(k: Key) {
     if (this.cinema === 'on' && this.camera.fixed && (k === 'circle' || k === 'cross')) { this.cinema = 'skipped'; return; }
     if (this.mode === 'seated' && k === 'circle' && !this.ui.busy) { this.stand(); return; }
+    if (this.kitchen.view && k === 'circle' && !this.ui.busy) { this.kitchen.view = null; this.kitchen.close(); return; }
     if (this.ui.press(k)) return;
     if (this.bubble.open) {
       if (k === 'square') { this.bubble.focus(); return; }
@@ -331,6 +339,7 @@ export class Salon {
       if (k === 'circle' || k === 'cross') { this.leaveCat(); return; }
     }
     this.intro = 0;
+    if (k === 'square' && this.kitchen.drink()) return;
     if (this.close && k === 'circle') { this.close = false; return; }
     if (k === 'triangle') this.ui.inventory(this.store.data.name, this.wishes.carried, this.wishes.hung);
   }
@@ -358,6 +367,7 @@ export class Salon {
     n.add({ id: 'table', name: 'Table basse', distance: foot('table'), target: at(TABLE.x, TABLE.z), panel: () => {
       const c = this.wishes.carried;
       if (c) return { key: `table-${c.id}-${c.text}-${c.color}`, title: 'Votre carte', quote: { text: c.text, color: CARD_COLORS[c.color] }, text: 'Accrochez-la au sapin, il reste de la place.', actions: [{ key: 'square', label: 'Modifier', run: () => this.write(c) }] };
+      if (this.kitchen.state.hand) return { key: 'table-hands', title: 'Cartes de vœux', text: 'Vos mains sont prises. Rangez d’abord ce que vous tenez.', actions: [] };
       if (!this.wishes.freeSlots().length) return { key: 'table-full', title: 'Cartes de vœux', text: `Le sapin porte déjà ses ${SLOTS} cartes. Retirez-en une pour en écrire une autre.`, actions: [] };
       return { key: 'table', title: 'Cartes de vœux', text: 'Une carte, un stylo. Écrivez un vœu et accrochez-le au sapin.', actions: [{ key: 'square', label: 'Écrire un vœu', run: () => this.write(null) }] };
     } });
@@ -376,11 +386,12 @@ export class Salon {
       actions: [{ key: 'square', label: this.fire.on ? 'Attiser le feu' : 'Rallumer le feu', run: () => { this.fire.stir(); this.sound.paper(); } }, { key: 'triangle', label: this.close ? 'Reculer' : 'Voir de près', run: () => { this.close = !this.close; } }],
     }) });
     n.add({ id: 'plaque', name: 'Plaque', distance: (x, z) => Math.hypot(x - PLAQUE.x, Math.max(0, PLAQUE.z - z - 0.05)), target: at(PLAQUE.x, PLAQUE.z), panel: () => ({ key: 'plaque', title: 'Contacter Teddy', text: 'Sur Instagram : @_teddy_flex', actions: [{ key: 'square', label: 'Ouvrir Instagram', run: () => { window.open(INSTAGRAM, '_blank', 'noopener,noreferrer'); } }] }) });
+    for (const i of this.kitchen.interactables()) n.add(i);
     n.add({ id: 'cat', name: 'Chat', open: 1.5, close: 2, bonus: 0.7, distance: (x, z) => Math.hypot(this.cat.brain.x - x, this.cat.brain.z - z), target: () => this.cat.brain, panel: () => ({ key: 'cat', title: '', actions: [] }) });
     n.add({ id: 'bowls', name: 'Gamelles', distance: foot('bowls'), target: at(byId('bowls').x, byId('bowls').z), panel: () => {
-      const b = this.cat.brain, name = this.store.data.cat.name || 'le chat', food = b.food > 0.7, water = b.water > 0.7;
+      const b = this.cat.brain, name = this.store.data.cat.name || 'le chat', food = b.food > 0.7, water = b.water > 0.7, bag = this.kitchen.state.hand === 'catfood';
       const pour = (what: 'food' | 'water') => () => { this.player.gesture('put'); this.sound.pour(what === 'water'); this.cat.pour(what); this.keep({ food: b.food, water: b.water }); if (what === 'food' && b.need.eat > 0.3) setTimeout(() => { if (b.eat()) this.sound.meow(true); }, 900); };
-      return { key: `bowls-${food}-${water}-${name}`, title: 'Gamelles', text: b.food <= 0.01 ? `Plus une croquette pour ${name}.` : `Il en reste assez pour ${name}.`, actions: [...(food ? [] : [{ key: 'square' as Key, label: 'Verser des croquettes', run: pour('food') }]), ...(water ? [] : [{ key: 'triangle' as Key, label: 'Mettre de l’eau', run: pour('water') }])] };
+      return { key: `bowls-${b.food <= 0.01}-${b.food < 0.35}-${food}-${water}-${name}-${bag}`, title: 'Gamelles', text: b.food <= 0.01 ? `Plus une croquette pour ${name}.${bag ? '' : ' Le paquet est dans le placard du bas, au bout du plan de travail.'}` : b.food < 0.35 ? `Il ne reste presque plus de croquettes.${bag ? '' : ' Le paquet est dans le placard du bas.'}` : `Il en reste assez pour ${name}.`, actions: [...(food || !bag ? [] : [{ key: 'square' as Key, label: 'Verser des croquettes', run: pour('food') }]), ...(water ? [] : [{ key: 'triangle' as Key, label: 'Mettre de l’eau', run: pour('water') }])] };
     } });
     n.add({ id: 'bay', name: 'Baie vitrée', distance: (x, z) => Math.hypot(Math.max(0, Math.abs(x) - 4), z - SALON.z0), target: (x) => ({ x, z: SALON.z0 }), panel: () => {
       const heavy = this.outside.heavy.value > 0.7;
@@ -545,6 +556,10 @@ export class Salon {
     this.train.update(dt, p);
     this.physics.setCars(this.train.positions());
     this.physics.step();
+    this.kitchen.update(dt, p);
+    this.player.hold(this.kitchen.held, this.kitchen.state.hand ? GRIP[this.kitchen.state.hand] : 0);
+    const got = this.kitchen.label();
+    this.ui.hand(got, () => this.kitchen.drink(), () => this.kitchen.tidy());
     this.cat.brain.attention = this.bubble.open;
     this.cat.update(dt, p);
     // horloge : seule la date compte, jamais un minuteur
@@ -571,8 +586,9 @@ export class Salon {
     shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar(0.4 + 0.6 * fin.room).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
-    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.intro > 0 ? SHOTS.intro : null;
+    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
     this.camera.setShot(shot);
+    this.showStore(shot !== null && shot === this.kitchen.view);
     document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
     this.camera.update(dt, p, this.physics);
     this.player.root.visible = this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, 1.3, p.z)) > (this.cinema === 'on' && shot ? 2.6 : 0.62);
@@ -603,6 +619,7 @@ export class Salon {
     const free = this.mode === 'free' && !this.camera.fixed && !this.ui.busy;
     if (l > 0.05 && this.mode === 'seated' && !this.ui.busy) this.stand();
     if (l > 0.05 && this.close) this.close = false;
+    if (l > 0.05) { this.goal = null; if (this.kitchen.view) { this.kitchen.view = null; } }
     if (l > 0.05 && this.chat && !this.bubble.typing) this.chat = null;
     if (this.chat && this.cat.brain.busyWalking) this.chat = null;
     if (free && l > 0.05) {
@@ -619,6 +636,12 @@ export class Salon {
       if (this.walked > 6) this.ui.hideHelp();
     } else this.speed = 0;
     this.still = l > 0.05 ? 0 : this.still + dt;
+    if (this.goal && this.mode === 'free') {
+      const g = this.goal, dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.03 && (g.t -= dt) > 0) { const st = Math.min(d, 1.1 * dt); this.physics.move((dx / d) * st, (dz / d) * st); }
+      pl.turn(g.face, dt, 8);
+      if ((d <= 0.03 || g.t <= 0) && Math.abs(Math.sin((pl.heading - g.face) / 2)) < 0.03) this.goal = null;
+    }
     if (this.reachCat > 0 && this.mode === 'free') {
       const dx = this.cat.brain.x - p.x, dz = this.cat.brain.z - p.z, d = Math.hypot(dx, dz);
       if (l > 0.05) this.reachCat = 0;
@@ -647,7 +670,19 @@ export class Salon {
     pl.root.position.set(p.x, 0, p.z);
     pl.update(dt);
   }
+  private framed = '';
+  /** placard ouvert : on le montre dans la partie de l'écran que le panneau laisse libre */
+  private showStore(on: boolean) {
+    const box = document.querySelector<HTMLElement>('#panel')!, r = on && !box.hidden ? box.getBoundingClientRect() : null, k = r ? `${Math.round(r.top)}-${Math.round(r.width)}-${innerWidth}` : on ? this.framed : '';
+    if (k === this.framed) return;
+    this.framed = k;
+    if (!r) { this.camera.pan(null); return; }
+    const wide = r.width < innerWidth * 0.6 && r.left > innerWidth * 0.45; // ordinateur : panneau à droite
+    this.camera.pan(wide ? { x: -(innerWidth - r.left) * 0.42, y: 0 } : { x: 0, y: (60 + r.top) / 2 - innerHeight / 2 });
+  }
   private length = 1;
+  /** petit déplacement automatique : se placer devant un placard */
+  private goal: { x: number; z: number; face: number; t: number } | null = null;
 
   private proximity(dt: number, t: number) {
     const p = this.physics.pos, f = this.camera.forward;
@@ -669,7 +704,7 @@ export class Salon {
 
     if (this.mode === 'seated') { if (!this.ui.busy) this.ui.show(this.seatPanel()); this.hideCat(); return; }
     if (this.mode !== 'free') { this.hideCat(); return; }
-    const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close || this.chat !== null);
+    const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close || this.chat !== null || this.kitchen.view !== null);
     if (this.ui.busy) { this.hideCat(); return; }
     if (c?.id === 'cat') { this.ui.hide(); this.close = false; this.showCat(); if (this.still > 0.7 && !this.own && !this.cat.brain.busyWalking) this.talkView(); this.follow(); return; }
     this.hideCat();

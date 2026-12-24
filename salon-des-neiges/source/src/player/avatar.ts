@@ -40,6 +40,9 @@ export class Body {
   private left = 0;
   private hold = 0;
   carrying = false;
+  /** tient un objet dans la main gauche */
+  holding = false;
+  private grip = 0;
 
   constructor(gltf: GLTF, gender: Gender) {
     this.gender = gender; this.height = HEIGHT[gender];
@@ -160,12 +163,16 @@ export class Body {
       const u = act === 'drink' ? 1 - this.left / this.length : 1;
       this.reach('l', this.spot('head').add(this.dir(0.045, -0.05, 0.15)), sip * THREE.MathUtils.smoothstep(u, 0.12, 0.38) * (1 - THREE.MathUtils.smoothstep(u, 0.68, 0.92)));
     }
+    // un objet tenu d'une main, sur le côté : on le voit aussi de dos
+    this.grip += ((this.holding && !act && !moving ? 1 : 0) - this.grip) * k;
+    if (this.grip > 0.02) this.reach('l', this.side(new THREE.Vector3()), this.grip);
     // un objet tenu à deux mains
     this.hold += ((carry && !moving ? 1 : 0) - this.hold) * k;
     if (this.hold > 0.02) for (const s of ['l', 'r'] as const) this.reach(s, this.held(new THREE.Vector3()).add(this.dir(s === 'l' ? 0.1 : -0.1, -0.05, -0.07)), this.hold);
   }
   /** Où tenir un objet devant soi, dans le monde. */
   held(out: THREE.Vector3) { return this.root.localToWorld(out.set(0, this.height * 0.665, this.height * 0.235)); }
+  side(out: THREE.Vector3) { return this.root.localToWorld(out.set(this.height * 0.165, this.height * 0.62, this.height * 0.2)); }
   /** Position d'un os dans le monde. */
   spot(bone: string) { return this.bones.get(bone)!.getWorldPosition(new THREE.Vector3()); }
   /** vecteur donné dans le repère du personnage */

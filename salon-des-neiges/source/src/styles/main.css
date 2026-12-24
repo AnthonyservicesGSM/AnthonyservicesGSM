@@ -133,6 +133,11 @@ input[type='datetime-local'] { width: 100%; min-height: 46px; padding: 0 10px; b
 /* le clavier de l'écran est ouvert : le panneau remonte au-dessus */
 .typing .panel { bottom: calc(var(--kb, 0px) + 10px) !important; } .typing #touch { visibility: hidden; }
 
+/* objet tenu en main */
+.hand { position: absolute; z-index: 16; left: calc(var(--bord) + var(--sl)); top: calc(var(--bord) + 52px + var(--st)); display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 5px 0 16px; border-radius: 22px; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 12px rgba(20, 24, 58, .16); }
+.hand b { font-weight: 650; margin-right: 4px; white-space: nowrap; } .hand button { height: 36px; min-width: 44px; padding: 0 13px; border: 0; border-radius: 18px; background: var(--lilas); color: var(--encre); font-weight: 600; font-size: 15px; cursor: pointer; } .hand .main { background: var(--bleu); color: #fff; }
+body.cinema .hand, body.fitting .hand, .typing .hand { visibility: hidden; }
+
 /* -------------------------------------------------------- bulle du chat */
 #bubble { position: absolute; left: 0; top: 0; z-index: 6; width: min(312px, calc(100vw - 20px)); padding: 10px 12px 10px 14px; background: var(--blanc); color: var(--encre); border-radius: 20px; box-shadow: 0 10px 34px rgba(20, 24, 58, .24); will-change: transform; user-select: text; -webkit-user-select: text; }
 #bubble::after { content: ''; position: absolute; left: var(--ax, 50%); bottom: -9px; width: 20px; height: 20px; margin-left: -10px; background: var(--blanc); border-radius: 0 0 5px 0; transform: rotate(45deg); z-index: -1; } #bubble.far::after { opacity: 0; }

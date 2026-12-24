@@ -46,6 +46,16 @@ export class Player {
     if (color) this.card.material.color.copy(color);
     if (this.body) this.body.carrying = color !== null;
   }
+  private item: THREE.Object3D | null = null;
+  private lift = 0;
+  /** tient un objet de la cuisine ; grip : hauteur où la main le saisit */
+  hold(o: THREE.Object3D | null, grip = 0) {
+    this.lift = grip;
+    if (o === this.item) return;
+    this.item = o;
+    if (o) { this.root.add(o); o.rotation.set(0, Math.PI / 2, 0); }
+    if (this.body) this.body.holding = o !== null;
+  }
   update(dt: number) {
     const b = this.body;
     if (!b) return;
@@ -54,6 +64,13 @@ export class Player {
     b.probe.up.value.copy(this.probe.up.value); b.probe.down.value.copy(this.probe.down.value);
     this.root.updateMatrixWorld();
     b.update(dt);
+    if (this.item) {
+      // l'objet suit la main, juste devant la paume, et penche quand on boit
+      b.holding = true;
+      const at = this.root.worldToLocal(b.spot('hand_l')), sip = b.acting === 'drink';
+      this.item.position.set(at.x - (sip ? 0.03 : 0.015), at.y - this.lift + (sip ? 0.02 : -0.02), at.z + (sip ? 0.03 : 0.075));
+      this.item.rotation.x += ((sip ? -0.5 : 0) - this.item.rotation.x) * Math.min(1, dt * 5);
+    }
     // la carte suit la main qui la saisit, puis se tient à deux mains
     if (this.color) {
       this.taken = b.acting === 'pick' ? 0 : Math.min(1, this.taken + dt * 3);
