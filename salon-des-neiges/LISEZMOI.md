@@ -117,7 +117,7 @@ Pour déplacer un meuble, tout part de `src/world/layout.ts` : les collisions et
 ## Pour la suite
 
 - Nouvel objet utilisable : un appel à `near.add({ id, name, distance, target, panel })` dans `src/salon.ts`.
-- Vêtements et coiffures : la liste est dans `src/player/wardrobe.ts`, leur fabrication dans `tools/build-avatars.ts` (`npm run assets:avatars`, environ une minute).
+- Vêtements et coiffures : la liste est dans `src/player/wardrobe.ts`, leur fabrication dans `tools/build-avatars.ts` (`npm run assets:avatars`, environ une minute ; image des tenues : `docs/personnages.jpg`).
 - Faire faire un geste à l'avatar : `this.player.gesture('pick' | 'put' | 'drink' | 'stroke')` dans `src/salon.ts`.
 - Le chat est modelé dans `tools/build-cat.ts` (`npm run assets:cat`, deux secondes).
 - Emplacements déjà réservés dans `src/world/layout.ts` : piano et banc.

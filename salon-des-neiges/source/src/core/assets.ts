@@ -1,7 +1,6 @@
 /** Chargement des fichiers 3D, avec avancement en octets. */
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { unpack, type Pieces } from './pack.ts';
 
@@ -9,17 +8,12 @@ const BASE = new URL('media/', document.baseURI).href;
 /** Deux nouveaux essais si le réseau flanche. */
 const again = <T>(job: () => Promise<T>, n = 2): Promise<T> => job().catch((e) => (n > 0 ? new Promise<void>((r) => setTimeout(r, 900)).then(() => again(job, n - 1)) : Promise.reject(e)));
 export class Assets {
-  private ktx: KTX2Loader;
-  private gltf: GLTFLoader;
+  private gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private total = 0;
   private done = 0;
   private cache = new Map<string, Promise<THREE.Texture>>();
   onProgress: (part: number) => void = () => {};
 
-  constructor(renderer: THREE.WebGLRenderer) {
-    this.ktx = new KTX2Loader().setTranscoderPath(`${BASE}basis/`).setWorkerLimit(Math.min(4, navigator.hardwareConcurrency || 2)).detectSupport(renderer);
-    this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
-  }
   /** Compte une tâche dans la barre d'avancement ; un nouvel essai si le réseau flanche. */
   track<T>(weight: number, job: () => Promise<T>): Promise<T> {
     this.total += weight;
@@ -28,18 +22,12 @@ export class Assets {
   model = (file: string, weight: number): Promise<GLTF> => this.track(weight, () => this.glb(file));
   /** hors barre d'avancement : avatars et vêtements, chargés à la demande */
   glb = (file: string): Promise<GLTF> => again(() => this.gltf.loadAsync(BASE + file));
-  cloth(name: string): Promise<THREE.Texture> {
-    const key = `avatar/${name}`;
-    let p = this.cache.get(key);
+  face(name: string): Promise<THREE.Texture> {
+    let p = this.cache.get(name);
     if (!p) {
-      p = again(async () => {
-        const t: THREE.Texture = await this.ktx.loadAsync(`${BASE}${key}.ktx2`);
-        t.colorSpace = name.endsWith('-nor') ? THREE.NoColorSpace : THREE.SRGBColorSpace;
-        t.anisotropy = 4;
-        return t;
-      });
-      p.catch(() => this.cache.delete(key));
-      this.cache.set(key, p);
+      p = again(async () => { const t = await new THREE.TextureLoader().loadAsync(`${BASE}avatar/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t; });
+      p.catch(() => this.cache.delete(name));
+      this.cache.set(name, p);
     }
     return p;
   }

@@ -95,7 +95,7 @@ export class Stage {
     if (Math.abs(size.x / size.y - innerWidth / innerHeight) > 0.01) { r.setSize(innerWidth, innerHeight, false); r.getDrawingBufferSize(size); }
     const k = size.y / innerHeight, b = this.place.getBoundingClientRect(), w = Math.max(4, Math.round(b.width * k)), h = Math.max(4, Math.round(b.height * k));
     if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
-    const tall = 1.95, d = tall / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * Math.max(1, (0.55 * h) / w);
+    const tall = 2.08, d = tall / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * Math.max(1, (0.55 * h) / w);
     this.camera.aspect = w / h;
     this.camera.position.set(0, 1.15, d); this.camera.lookAt(0, 0.89, 0);
     this.camera.updateProjectionMatrix();

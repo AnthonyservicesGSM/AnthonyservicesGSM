@@ -11,15 +11,15 @@ export const TOPS = {
   homme: [{ id: 'pull', label: 'Pull en laine' }, { id: 'chemise', label: 'Chemise rayée' }, { id: 'polo', label: 'Polo' }],
 } as const satisfies Record<Gender, readonly Choice[]>;
 export const SHORTS = {
-  femme: [{ id: 'jean', label: 'Jean clair' }, { id: 'marine', label: 'Jean brut' }, { id: 'bermuda', label: 'Bermuda' }],
+  femme: [{ id: 'jean', label: 'Bleu ciel' }, { id: 'marine', label: 'Marine' }, { id: 'bermuda', label: 'Bermuda' }],
   homme: [{ id: 'jean', label: 'Jean' }, { id: 'chino', label: 'Chino' }, { id: 'cargo', label: 'Cargo' }],
 } as const satisfies Record<Gender, readonly Choice[]>;
 export const SHOES = {
   femme: [{ id: 'baskets', label: 'Baskets' }, { id: 'bottines', label: 'Bottines' }, { id: 'babies', label: 'Babies' }],
   homme: [{ id: 'baskets', label: 'Baskets' }, { id: 'cuir', label: 'Cuir' }, { id: 'bottines', label: 'Bottines' }],
 } as const satisfies Record<Gender, readonly Choice[]>;
-/** Teints de peau, et la source de leur texture. */
-export const SKINS = [{ id: 'ebene', label: 'Foncé', source: 'african', swatch: '#5c3a2a' }, { id: 'miel', label: 'Mat', source: 'asian', swatch: '#c1936f' }, { id: 'ivoire', label: 'Clair', source: 'caucasian', swatch: '#e2b79c' }] as const;
+/** Teints de peau. */
+export const SKINS = [{ id: 'ebene', label: 'Foncé', swatch: '#8a5638' }, { id: 'miel', label: 'Mat', swatch: '#d79c70' }, { id: 'ivoire', label: 'Clair', swatch: '#f8d3b8' }] as const;
 /** Ordre des bits du masque « ce vêtement cache ce sommet » écrit dans les fichiers 3D. */
 export const HIDE_ORDER = ['top:0', 'top:1', 'top:2', 'shorts:0', 'shorts:1', 'shorts:2', 'shoes:0', 'shoes:1', 'shoes:2', 'suit:0'] as const;
 export const CLIPS = ['idle', 'walk', 'run', 'sit', 'sitdown', 'carry', 'pick', 'put', 'drink', 'stroke'] as const;
@@ -50,7 +50,7 @@ export function sanitizeLook(raw: unknown): Look | null {
 /** Pièces 3D à montrer, et masque des bouts de peau à cacher dessous. */
 export function worn(l: Look): { parts: string[]; mask: number } {
   const o = l[l.gender], parts = ['corps', 'visage', `hair:${o.hair}`];
-  if (l.suit) return { parts: [...parts, 'suit:froid', 'suit-boots:froid', 'suit-extra:froid'], mask: 1 << HIDE_ORDER.indexOf('suit:0') };
+  if (l.suit) return { parts: [...parts, 'suit:froid'], mask: 1 << HIDE_ORDER.indexOf('suit:0') };
   let mask = 0;
   for (const s of ['top', 'shorts', 'shoes'] as const) {
     parts.push(`${s}:${o[s]}`);
@@ -58,10 +58,5 @@ export function worn(l: Look): { parts: string[]; mask: number } {
   }
   return { parts, mask };
 }
-/** Texture de chaque pièce (dans media/avatar/), ou null si elle est peinte dans le modèle. */
-export function textureOf(part: string, l: Look): string | null {
-  if (part === 'corps') return `${l.gender}-peau-${l.skin}`;
-  if (part === 'suit-extra:froid') return null;
-  if (part === 'suit-boots:froid') return 'bottes-froid';
-  return `${l.gender}-${part.includes(':') ? part.split(':')[1] : part}`;
-}
+/** Image du visage (dans media/avatar/) : les couleurs du reste sont dans le modèle. */
+export const faceOf = (l: Look) => `${l.gender}-visage-${l.skin}`;
