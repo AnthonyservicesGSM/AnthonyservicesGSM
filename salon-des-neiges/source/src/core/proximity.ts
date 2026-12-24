@@ -1,13 +1,16 @@
 /** Interactions : règles d'ouverture et de fermeture des panneaux. Sans 3D ni DOM. */
 export type Key = 'cross' | 'square' | 'circle' | 'triangle';
-export type Action = { key: Key; label: string; run: () => void };
+/** `short` : le mot écrit dans le bouton rond, 9 lettres au plus */
+export type Action = { key: Key; label: string; short: string; run: () => void };
+export type TipIcon = 'card' | 'tree' | 'train' | 'sofa' | 'fire' | 'insta' | 'bowl' | 'snow' | 'cup' | 'box' | 'info' | 'warn' | 'check';
 export type PanelView = {
-  /** change quand le contenu change : le panneau est alors redessiné */
+  /** change quand le contenu change */
   key: string;
-  title: string;
-  text?: string;
-  /** texte écrit par le visiteur, mis en valeur */
-  quote?: { text: string; color: string };
+  icon: TipIcon;
+  /** le message, sur une seule ligne : 34 lettres au plus, sauf un vœu, qui peut être coupé */
+  tip: string;
+  /** couleur de l'icône, pour une carte */
+  color?: string;
   actions: Action[];
 };
 export type Interactable = {

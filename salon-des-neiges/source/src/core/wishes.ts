@@ -30,9 +30,9 @@ export const makeBackup = (settings: Settings, wishes: Wish[], now: number): Bac
 /** Lit une sauvegarde ; lève une erreur en français si le fichier ne convient pas. */
 export function readBackup(text: string): { settings: Settings; wishes: Wish[] } {
   let o: Record<string, unknown>;
-  try { o = JSON.parse(text); } catch { throw new Error('Ce fichier n’est pas une sauvegarde lisible.'); }
-  if (!o || o.app !== 'salon-des-neiges') throw new Error('Ce fichier ne vient pas du Salon des Neiges.');
-  if (typeof o.version !== 'number' || o.version > DATA_VERSION) throw new Error('Cette sauvegarde vient d’une version plus récente du site.');
+  try { o = JSON.parse(text); } catch { throw new Error('Sauvegarde illisible'); }
+  if (!o || o.app !== 'salon-des-neiges') throw new Error('Fichier d’un autre site');
+  if (typeof o.version !== 'number' || o.version > DATA_VERSION) throw new Error('Sauvegarde trop récente');
   return { settings: sanitizeSettings(o.settings), wishes: sanitizeWishes(o.wishes) };
 }
 

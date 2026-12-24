@@ -80,12 +80,12 @@ test('prénom et vœux : longueurs et données abîmées', () => {
 test('sauvegarde : aller-retour et refus clairs', () => {
   const wishes = [{ id: 'a', text: 'Santé', slot: 0, color: 2, at: 5 }], settings = sanitizeSettings({ name: 'Teddy', volume: 0.3 });
   assert.deepEqual(readBackup(JSON.stringify(makeBackup(settings, wishes, T))), { settings, wishes });
-  assert.throws(() => readBackup('bonjour'), /lisible/);
-  assert.throws(() => readBackup('{"app":"autre"}'), /ne vient pas/);
-  assert.throws(() => readBackup('{"app":"salon-des-neiges","version":99}'), /plus récente/);
+  assert.throws(() => readBackup('bonjour'), /illisible/);
+  assert.throws(() => readBackup('{"app":"autre"}'), /autre site/);
+  assert.throws(() => readBackup('{"app":"salon-des-neiges","version":99}'), /trop récente/);
 });
 test('panneaux : ouverture, fermeture, silence après la croix, un seul à la fois', () => {
-  const item = (id: string, x: number): Interactable => ({ id, name: id, distance: (px, pz) => Math.hypot(px - x, pz), target: () => ({ x, z: 0 }), panel: () => ({ key: id, title: id, actions: [] }) });
+  const item = (id: string, x: number): Interactable => ({ id, name: id, distance: (px, pz) => Math.hypot(px - x, pz), target: () => ({ x, z: 0 }), panel: () => ({ key: id, icon: 'info', tip: id, actions: [] }) });
   const p = new Proximity();
   p.add(item('a', 0));
   const at = (x: number, fx: number, dt = 0.1) => p.update(dt, x, 0, fx, 0)?.id ?? null;
@@ -170,7 +170,7 @@ test('garde-robe : tous les choix ont leur fichier, et 3 options partout', () =>
 test('les données de la partie 1 passent à la version 2 sans perte', () => {
   const v1 = { version: 1, name: 'Awa', quality: 'moyen', volume: 0.3, muted: true, target: '2026-12-31T23:00:00', sensitivity: 1.5, mini: false, train: false };
   const now = sanitizeSettings(v1);
-  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, wide: true, look: undefined, cat: sanitizeCat(null) });
+  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, wide: true, hideTips: false, look: undefined, cat: sanitizeCat(null) });
   assert.equal(now.look, null, 'le visiteur choisira son avatar');
   const wish = { id: 'a', text: 'La santé', color: 1, slot: 3, at: 5 };
   const old = readBackup(JSON.stringify({ app: 'salon-des-neiges', version: 1, exportedAt: '', settings: v1, wishes: [wish] }));

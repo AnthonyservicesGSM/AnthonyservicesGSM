@@ -1,5 +1,5 @@
 /** Interface : écran d'accueil, panneau unique, petit compte à rebours, messages. */
-import type { Action, Key, PanelView } from '../core/proximity.ts';
+import type { Action, Key, PanelView, TipIcon } from '../core/proximity.ts';
 import { NAME_MAX, cleanName, type Quality, type Settings } from '../core/store.ts';
 import { CARD_COLORS, WISH_MAX, cleanText, type Wish } from '../core/wishes.ts';
 import type { Split } from '../core/clock.ts';
@@ -58,6 +58,9 @@ function wardrobe(look: Look, change: (l: Look) => void) {
   draw();
   return box;
 }
+/** durée d'un message, et délai avant de le revoir (ms) */
+const TIP_TIME = 3000, REPEAT = 60_000;
+const NAMES: Record<Key, string> = { square: 'E', cross: 'Espace', triangle: 'I', circle: 'Échap' };
 export class UI {
   readonly pads = {} as Record<Key, HTMLElement>;
   readonly stick = $('#stick');
@@ -67,11 +70,12 @@ export class UI {
   private key = '';
   private actions: Action[] = [];
   private cancel: (() => void) | null = null;
-  private toastTimer = 0;
+  private tipTimer = 0;
   private miniText = '';
 
   constructor() {
-    for (const b of document.querySelectorAll<HTMLElement>('#pads button')) { const k = b.dataset.key as Key; b.append(icon(KEYS[k])); this.pads[k] = b; }
+    for (const b of document.querySelectorAll<HTMLElement>('#pads button')) { const k = b.dataset.key as Key; b.append(icon(KEYS[k]), el('small', {})); this.pads[k] = b; }
+    $('#tip').append(this.tipIcon, this.tipText, el('button', { type: 'button', class: 'x', 'aria-label': 'Fermer le message', click: () => this.closeTip() }, icon(ICONS.x)));
     $('#btn-settings').append(icon(ICONS.gear));
     $('#btn-insta').append(icon(ICONS.insta));
     const vv = window.visualViewport;
@@ -86,7 +90,7 @@ export class UI {
     document.addEventListener('focusout', () => document.body.classList.remove('typing'));
   }
   private touch = false;
-  setTouch(t: boolean) { this.touch = t; document.body.classList.toggle('touch', t); $('#touch').hidden = !t; $('#keys').hidden = t; this.fit(); }
+  setTouch(t: boolean) { this.touch = t; document.body.classList.toggle('touch', t); $('#touch').hidden = !t; $('#keys').hidden = t; this.lights(); this.fit(); }
   hideHelp() { $('#keys').classList.add('gone'); }
 
   /* ------------------------------------------------------------ accueil */
@@ -166,29 +170,77 @@ export class UI {
     this.fit();
   }
   /** touches utiles sans panneau : la bulle du chat */
-  private extra: Key[] = [];
-  hint(keys: Key[]) { if (keys.join() !== this.extra.join()) { this.extra = keys; this.lights(); } }
-  private lights() { for (const k of Object.keys(this.pads) as Key[]) this.pads[k].classList.toggle('live', this.actions.some((a) => a.key === k) || (this.panel.hidden && this.extra.includes(k))); }
+  private extra: Partial<Record<Key, string>> = {};
+  hint(o: Partial<Record<Key, string>>) { if (JSON.stringify(o) !== JSON.stringify(this.extra)) { this.extra = o; this.lights(); } }
+  /** boutons ronds allumés, avec le mot de l'action dedans ; à la souris, une ligne en bas de l'écran */
+  private lights() {
+    for (const k of Object.keys(this.pads) as Key[]) {
+      const word = this.actions.find((a) => a.key === k)?.short ?? (this.panel.hidden ? this.extra[k] : undefined), b = this.pads[k];
+      b.classList.toggle('live', word !== undefined);
+      b.querySelector('small')!.textContent = this.panel.hidden ? word ?? '' : '';
+    }
+    const list = this.touch || !this.panel.hidden ? [] : this.actions, todo = $('#todo');
+    todo.hidden = !list.length;
+    todo.replaceChildren(...list.map((a) => el('button', { type: 'button', click: () => { (document.activeElement as HTMLElement | null)?.blur(); this.press(a.key); } }, el('kbd', {}, NAMES[a.key]), a.label)));
+  }
   /** Jamais plus de 35 % de l'écran. */
   private fit() {
     if (this.panel.hidden) return;
     const w = this.panel.offsetWidth || 340;
     this.panel.style.setProperty('--panel-h', `${Math.floor(Math.min((0.345 * innerWidth * innerHeight) / w, innerHeight - 24))}px`);
   }
-  /** Panneau automatique d'un objet. */
+  /** L'objet dont on s'approche : ses actions dans les boutons, et un message d'une ligne. */
   show(v: PanelView) {
     if (v.key === this.key) return;
-    const body: Node[] = [];
-    if (v.quote) body.push(el('blockquote', { style: `--c:${v.quote.color}` }, v.quote.text));
-    if (v.text) body.push(el('p', { class: 'muted' }, v.text));
-    this.render(v.key, v.title, body, v.actions, null);
+    this.panel.hidden = true; this.cancel = null;
+    this.key = v.key; this.actions = v.actions;
+    this.lights();
+    // déjà lu il y a peu : on ne le répète pas, sauf s'il répond à un geste du joueur
+    const now = performance.now(), answers = now - this.acted < 1500;
+    if (v.tip === this.tipShown || this.quiet) return;
+    if (!answers && now - (this.read.get(v.tip) ?? -1e9) < REPEAT) { if (this.tipFrom === 'object') this.closeTip(); return; }
+    this.read.set(v.tip, now);
+    this.tip(v.tip, v.icon, 'object', v.color);
   }
-  hide() { if (this.panel.hidden) return; this.panel.hidden = true; this.key = ''; this.actions = []; this.cancel = null; this.lights(); }
+  hide() {
+    if (!this.key) return;
+    this.panel.hidden = true; this.key = ''; this.actions = []; this.cancel = null; this.lights();
+    if (this.tipFrom === 'object') this.closeTip();
+  }
+
+  /* ----------------------------------------------- message d'une ligne */
+  private tipIcon = el('i', {});
+  private tipText = el('span', {});
+  private tipShown = '';
+  private tipFrom: 'object' | 'news' = 'news';
+  private read = new Map<string, number>();
+  private acted = -1e9;
+  /** réglage « Masquer les messages d'aide » : restent les confirmations et les erreurs */
+  private quiet = false;
+  setQuiet(on: boolean) { this.quiet = on; document.body.classList.toggle('quiet', on); if (on && this.tipFrom === 'object') this.closeTip(); }
+  private tip(t: string, i: TipIcon, from: 'object' | 'news', color = '') {
+    this.tipFrom = from; this.tipShown = t;
+    this.tipIcon.replaceChildren(icon(ICONS[i])); this.tipIcon.style.color = color;
+    this.tipText.textContent = t;
+    $('#tip').classList.add('on');
+    clearTimeout(this.tipTimer);
+    this.tipTimer = window.setTimeout(() => this.closeTip(), TIP_TIME);
+  }
+  closeTip() { clearTimeout(this.tipTimer); this.tipShown = ''; $('#tip').classList.remove('on'); }
+  /** une nouvelle : confirmation, erreur, ou conseil (`help`) que le réglage peut masquer */
+  toast(t: string, i: TipIcon = 'check', help = false) { if (!(help && this.quiet)) this.tip(t, i, 'news'); }
   /** Croix du panneau, ou Rond. */
   dismiss() { const c = this.cancel; this.hide(); if (c) c(); else this.onClose(); }
   /** Une touche de manette, clavier ou écran ; vrai si le panneau l'a prise. */
   press(k: Key): boolean {
-    if (this.panel.hidden) return false;
+    if (!this.key) return false;
+    if (this.panel.hidden) {
+      const a = this.actions.find((x) => x.key === k);
+      if (a) { this.acted = performance.now(); a.run(); return true; }
+      if (k !== 'cross' || !this.tipShown) return false;
+      this.closeTip();
+      return true;
+    }
     const f = document.activeElement as HTMLElement | null;
     if (k === 'cross' && this.nav && f && this.panel.contains(f)) { this.nav = false; f.click(); return true; }
     const a = this.actions.find((x) => x.key === k);
@@ -214,19 +266,19 @@ export class UI {
     area.value = w?.text ?? '';
     refresh();
     const ok = () => {
-      if (!cleanText(area.value)) { area.focus(); this.toast('Écrivez d’abord votre vœu.'); return; }
+      if (!cleanText(area.value)) { area.focus(); this.toast('Écrivez d’abord votre vœu', 'warn'); return; }
       area.blur(); this.hide(); done(area.value, color);
     };
     const colors = el('fieldset', { class: 'swatches', 'aria-label': 'Couleur de la carte' }, ...CARD_COLORS.map((c, i) => el('label', { title: COLOR_NAMES[i] },
       el('input', { type: 'radio', name: 'card', 'aria-label': COLOR_NAMES[i], checked: i === color, change: () => { color = i; } }), el('i', { style: `--c:${c}` }))));
     this.render('!editor', w ? 'Modifier le vœu' : 'Écrire un vœu', [area, el('div', { class: 'under' }, colors, count)], [
-      { key: 'cross', label: w ? 'Enregistrer' : 'Prendre la carte', run: ok },
-      { key: 'circle', label: 'Annuler', run: () => { this.hide(); cancel(); } },
+      { key: 'cross', label: w ? 'Enregistrer' : 'Prendre la carte', short: 'OK', run: ok },
+      { key: 'circle', label: 'Annuler', short: 'Annuler', run: () => { this.hide(); cancel(); } },
     ], cancel);
     if (!this.touch) area.focus();
   }
   confirm(title: string, text: string, yes: string, run: () => void) {
-    this.render('!confirm', title, [el('p', { class: 'muted' }, text)], [{ key: 'square', label: yes, run: () => { this.hide(); run(); } }, { key: 'circle', label: 'Annuler', run: () => this.dismiss() }], () => this.onClose());
+    this.render('!confirm', title, [el('p', { class: 'muted' }, text)], [{ key: 'square', label: yes, short: 'Oui', run: () => { this.hide(); run(); } }, { key: 'circle', label: 'Annuler', short: 'Annuler', run: () => this.dismiss() }], () => this.onClose());
   }
   inventory(name: string, carried: Wish | null, hung: Wish[]) {
     const body: Node[] = [];
@@ -258,23 +310,24 @@ export class UI {
     if (tab === 'image') {
       const seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Qualité' }, ...([['auto', 'Auto'], ['leger', 'Léger'], ['moyen', 'Moyen'], ['ultra', 'Ultra']] as [Quality, string][]).map(([q, t]) =>
         el('button', { type: 'button', 'aria-pressed': String(s.quality === q), click: () => { m.change({ quality: q }); this.settings(m, 'image'); } }, t)));
-      body.push(el('div', { class: 'field' }, el('span', {}, 'Qualité'), seg), el('p', { class: 'muted' }, `Niveau actuel : ${m.level()}. Le nombre de flocons change à la prochaine visite.`), check('Vue grand-angle', s.wide, (v) => m.change({ wide: v })), range('Sensibilité du regard', s.sensitivity, 0.4, 2, (v) => m.change({ sensitivity: v })));
+      body.push(el('div', { class: 'field' }, el('span', {}, 'Qualité'), seg), el('p', { class: 'muted' }, `Niveau actuel : ${m.level()}. Le nombre de flocons change à la prochaine visite.`), check('Vue grand-angle', s.wide, (v) => m.change({ wide: v })), range('Sensibilité du regard', s.sensitivity, 0.4, 2, (v) => m.change({ sensitivity: v })), check('Masquer les messages d’aide', s.hideTips, (v) => m.change({ hideTips: v })));
     } else if (tab === 'tenue') {
       body.push(wardrobe(s.look ?? DEFAULT_LOOK, (look) => m.change({ look })));
     } else if (tab === 'son') {
       body.push(range('Volume', s.volume, 0, 1, (v) => m.change({ volume: v, muted: false })), check('Couper le son', s.muted, (v) => m.change({ muted: v })));
     } else if (tab === 'date') {
       const input = el('input', { type: 'datetime-local', value: s.target.slice(0, 16), 'aria-label': 'Date et heure cible' });
-      input.addEventListener('change', () => { if (input.value) { m.change({ target: `${input.value.slice(0, 16)}:00` }); this.toast('Compte à rebours mis à jour.'); } });
+      input.addEventListener('change', () => { if (input.value) { m.change({ target: `${input.value.slice(0, 16)}:00` }); this.toast('Compte à rebours mis à jour'); } });
       body.push(el('div', { class: 'field' }, el('span', {}, 'Le compte à rebours vise'), input), el('p', { class: 'muted' }, 'Heure de cet appareil.'),
         el('div', { class: 'row' }, el('button', { type: 'button', click: () => { m.change({ target: '2027-01-01T00:00:00' }); this.settings(m, 'date'); } }, 'Revenir au 1er janvier 2027')),
         check('Afficher aussi le temps en haut de l’écran', s.mini, (v) => m.change({ mini: v })));
     } else {
       const file = el('input', { type: 'file', accept: 'application/json,.json', hidden: true });
-      file.addEventListener('change', () => { const f = file.files?.[0]; if (f) m.importData(f).then(() => this.toast('Sauvegarde importée.'), (e: Error) => this.toast(e.message)); });
+      file.addEventListener('change', () => { const f = file.files?.[0]; if (f) m.importData(f).then(() => this.toast('Sauvegarde importée'), (e: Error) => this.toast(e.message, 'warn')); });
       body.push(el('p', { class: 'muted' }, m.persistent() ? 'Vos vœux et réglages restent sur cet appareil. Exportez-les pour les garder ailleurs.' : 'Ce navigateur refuse d’enregistrer (navigation privée ?). Exportez vos vœux avant de partir.'),
         el('div', { class: 'row' }, el('button', { type: 'button', click: m.exportData }, 'Exporter'), el('button', { type: 'button', click: () => file.click() }, 'Importer'),
           el('button', { type: 'button', click: () => this.confirm('Tout effacer ?', 'Votre prénom, vos réglages et tous vos vœux seront supprimés de cet appareil.', 'Tout effacer', () => void m.clearAll()) }, 'Tout effacer')), file);
+      body.push(el('p', { class: 'muted' }, 'Vos messages au chat, son nom et ses souvenirs passent par l’IA de Google. N’écrivez rien de privé.'));
       if (s.cat.name) body.push(el('p', { class: 'muted' }, s.cat.memories.length ? `${s.cat.name} se souvient de ceci :` : `${s.cat.name} n’a encore rien retenu. Écrivez-lui « souviens-toi que… ».`),
         ...(s.cat.memories.length ? [el('ul', { class: 'list' }, ...s.cat.memories.map((m) => el('li', {}, m))), el('div', { class: 'row' }, el('button', { type: 'button', click: () => { m.forget(); this.settings(m, 'memoire'); } }, 'Effacer ses souvenirs'))] : []));
     }
@@ -295,12 +348,6 @@ export class UI {
     box.replaceChildren(...(h ? [el('b', {}, d), h] : [t]));
   }
   sound(on: boolean) { const b = $('#btn-sound'); b.replaceChildren(icon(on ? ICONS.sound : ICONS.mute)); b.setAttribute('aria-label', on ? 'Couper le son' : 'Remettre le son'); }
-  toast(t: string) {
-    const e = $('#toast');
-    e.textContent = t; e.classList.add('on');
-    clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => e.classList.remove('on'), 3600);
-  }
   title(main: string | null, sub = '') {
     const e = $('#title');
     if (!main) { e.hidden = true; return; }

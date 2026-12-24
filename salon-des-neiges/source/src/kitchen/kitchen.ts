@@ -143,7 +143,7 @@ export class Kitchen {
     }
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.035, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: GOLD }));
     this.group.add(this.arrow);
-    this.state.onDone = () => { this.host.sound.hang(); this.host.toast('Votre chocolat est prêt.'); };
+    this.state.onDone = () => { this.host.sound.hang(); this.host.toast('Votre chocolat est prêt'); };
     this.update(0.016, { x: 0, z: 0 });
   }
   private draw(text: string, part: number) {
@@ -208,52 +208,52 @@ export class Kitchen {
   close() { if (!this.state.open) return; this.state.open = null; this.view = null; this.host.sound.door(false); }
 
   /* ----------------------------------------------------------- panneaux */
-  private hands() { return this.host.card() ? 'Accrochez d’abord votre carte au sapin.' : null; }
+  private hands() { return this.host.card() ? 'Accrochez d’abord votre carte' : null; }
   private took(i: ItemId) { this.host.gesture('pick'); this.host.sound.pick(); this.pick = 0; void i; }
   private storePanel(id: StoreId): PanelView {
-    const s = this.state, title = STORE_NAMES[id], hand = s.hand, open = s.open === id, list = s.inStore(id), i = list[this.pick % Math.max(1, list.length)], acts: Action[] = [];
+    const s = this.state, title = STORE_NAMES[id], hand = s.hand, open = s.open === id, list = s.inStore(id), i = list[this.pick % Math.max(1, list.length)], acts: Action[] = [], icon = 'box' as const;
     const key = `k-${id}-${open}-${hand}-${i}-${list.length}-${this.host.card()}`;
-    const shut: Action = { key: 'square', label: 'Fermer', run: () => this.close() };
-    if (!open) return { key, title, actions: [{ key: 'square', label: 'Ouvrir', run: () => {
+    const shut: Action = { key: 'square', label: 'Fermer', short: 'Fermer', run: () => this.close() };
+    if (!open) return { key, icon, tip: title, actions: [{ key: 'square', label: 'Ouvrir', short: 'Ouvrir', run: () => {
       if (s.open) this.close();
       s.open = id; this.pick = 0; this.view = VIEWS[id];
       this.host.sound.door(true); this.host.stand(id === 'fridge' ? 8.72 : 8.86, mid(id) + (id === 'pantry' ? -0.05 : id === 'fridge' ? 0.05 : 0.36), Math.PI / 2);
     } }] };
     if (hand) {
       const mine = ITEMS[hand].store === id;
-      if (mine) acts.push({ key: 'cross', label: `Ranger ${ITEMS[hand].the}`, run: () => { s.tidy(); this.host.gesture('put'); this.host.sound.pick(); } });
-      return { key, title, text: mine ? undefined : `Vous tenez déjà ${ITEMS[hand].the}.`, actions: [...acts, shut] };
+      if (mine) acts.push({ key: 'cross', label: `Ranger ${ITEMS[hand].the}`, short: 'Ranger', run: () => { s.tidy(); this.host.gesture('put'); this.host.sound.pick(); } });
+      return { key, icon, tip: `Vous tenez ${ITEMS[hand].the}`, actions: [...acts, shut] };
     }
     const no = this.hands();
-    if (!list.length || no) return { key, title, text: no ?? 'Tout est déjà sorti.', actions: [shut] };
-    acts.push({ key: 'cross', label: `Prendre ${ITEMS[i].the}`, run: () => { if (s.take(i)) this.took(i); } });
-    if (list.length > 1) acts.push({ key: 'triangle', label: 'Suivant', run: () => { this.pick = (this.pick + 1) % list.length; this.host.sound.click(); } });
-    return { key, title, text: list.length > 1 ? list.map((k) => ITEMS[k].name).join(', ') + '.' : undefined, actions: [...acts, shut] };
+    if (!list.length || no) return { key, icon, tip: no ?? 'Tout est déjà sorti', actions: [shut] };
+    acts.push({ key: 'cross', label: `Prendre ${ITEMS[i].the}`, short: 'Prendre', run: () => { if (s.take(i)) this.took(i); } });
+    if (list.length > 1) acts.push({ key: 'triangle', label: 'Suivant', short: 'Suivant', run: () => { this.pick = (this.pick + 1) % list.length; this.host.sound.click(); } });
+    return { key, icon, tip: list.length > 1 ? `${ITEMS[i].name} (${(this.pick % list.length) + 1} sur ${list.length})` : ITEMS[i].name, actions: [...acts, shut] };
   }
   private machinePanel(): PanelView {
-    const s = this.state, h = s.hand, c = s.onMachine, cup = c ? s.cups[c] : null, side = s.onSpots('top'), acts: Action[] = [], secs = Math.ceil(s.left), title = 'Boissons chaudes';
-    const key = `k-machine-${h}-${c}-${cup?.adds}-${cup?.level}-${secs}-${side}-${this.pick}-${this.host.card()}`;
-    if (s.left > 0) return { key, title, text: `Votre chocolat chaud se prépare. Encore ${secs} s.`, actions: [] };
+    const s = this.state, h = s.hand, c = s.onMachine, cup = c ? s.cups[c] : null, side = s.onSpots('top'), acts: Action[] = [], icon = 'cup' as const;
+    const key = `k-machine-${h}-${c}-${cup?.adds}-${cup?.level}-${s.left > 0}-${side}-${this.pick}-${this.host.card()}`;
+    if (s.left > 0) return { key, icon, tip: 'Le chocolat chaud se prépare', actions: [] };
     if (h) {
-      if (isCup(h) && !c && s.cups[h].level === 0) acts.push({ key: 'cross', label: 'Poser la tasse', run: () => { s.setCup(); this.host.gesture('put'); this.host.sound.pick(); this.view = VIEWS.machine; } });
-      else if (isAdd(h) && s.canPour()) acts.push({ key: 'cross', label: `Verser ${ADDS[h]}`, run: () => { s.pour(); this.host.gesture('put'); this.host.sound.pour(h === 'milk'); } });
-      else if (s.freeSpot('top', 0) >= 0) acts.push({ key: 'cross', label: 'Poser à côté', run: () => { s.putDown('top'); this.host.gesture('put'); this.host.sound.pick(); } });
+      if (isCup(h) && !c && s.cups[h].level === 0) acts.push({ key: 'cross', label: 'Poser la tasse', short: 'Poser', run: () => { s.setCup(); this.host.gesture('put'); this.host.sound.pick(); this.view = VIEWS.machine; } });
+      else if (isAdd(h) && s.canPour()) acts.push({ key: 'cross', label: `Verser ${ADDS[h]}`, short: 'Verser', run: () => { s.pour(); this.host.gesture('put'); this.host.sound.pour(h === 'milk'); } });
+      else if (s.freeSpot('top', 0) >= 0) acts.push({ key: 'cross', label: 'Poser à côté', short: 'Poser', run: () => { s.putDown('top'); this.host.gesture('put'); this.host.sound.pick(); } });
     } else if (!this.hands()) {
-      if (cup && (cup.level > 0 || !s.ready)) acts.push({ key: 'cross', label: cup.level > 0 ? 'Prendre la tasse' : 'Reprendre la tasse', run: () => { if (c && s.take(c)) { this.took(c); this.view = null; } } });
-      if (side.length) { const i = side[this.pick % side.length]; acts.push({ key: 'triangle', label: `Prendre ${ITEMS[i].the}`, run: () => { if (s.take(i)) this.took(i); } }); }
+      if (cup && (cup.level > 0 || !s.ready)) acts.push({ key: 'cross', label: cup.level > 0 ? 'Prendre la tasse' : 'Reprendre la tasse', short: 'Prendre', run: () => { if (c && s.take(c)) { this.took(c); this.view = null; } } });
+      if (side.length) { const i = side[this.pick % side.length]; acts.push({ key: 'triangle', label: `Prendre ${ITEMS[i].the}`, short: 'À côté', run: () => { if (s.take(i)) this.took(i); } }); }
     }
-    if (s.ready) acts.unshift({ key: 'square', label: 'Appuyer sur le bouton', run: () => { if (s.press()) { this.push = 1; this.hiss = 0; this.host.sound.click(); this.host.gesture('put'); this.view = VIEWS.machine; } } });
-    const miss = s.missing(), text = !cup ? (isCup(h) ? undefined : 'Pour un chocolat chaud : une tasse, du chocolat et du lait. Sucre et guimauves si vous aimez.')
-      : cup.level > 0 ? (cup.adds.includes('marsh') ? 'C’est prêt. Attention, c’est chaud.' : 'C’est prêt. Une guimauve par-dessus ?')
-      : `Dans la tasse : ${cup.adds.length ? cup.adds.map((a) => ADDS[a]).join(', ') : 'rien encore'}.${miss.length ? ` Il manque ${miss.map((a) => ADDS[a]).join(' et ')}.` : ''}`;
-    return { key, title, text, actions: acts };
+    if (s.ready) acts.unshift({ key: 'square', label: 'Appuyer sur le bouton', short: 'Lancer', run: () => { if (s.press()) { this.push = 1; this.hiss = 0; this.host.sound.click(); this.host.gesture('put'); this.view = VIEWS.machine; } } });
+    const miss = s.missing(), tip = this.hands() ?? (!cup ? (isCup(h) ? 'Posez la tasse sous le bec' : 'Il faut tasse, chocolat et lait')
+      : cup.level > 0 ? (cup.adds.includes('marsh') ? 'C’est prêt. Attention, c’est chaud' : 'C’est prêt. Une guimauve dessus ?')
+      : miss.length ? `Il manque ${miss.map((a) => ADDS[a]).join(' et ')}` : 'Tout y est : lancez la machine');
+    return { key, icon, tip, actions: acts };
   }
   private islandPanel(): PanelView {
-    const s = this.state, h = s.hand, list = s.onSpots('island'), i = list[this.pick % Math.max(1, list.length)], key = `k-island-${h}-${list}-${i}-${this.host.card()}`, title = 'Îlot';
-    if (h) return { key, title, actions: s.freeSpot('island', this.player.z) < 0 ? [] : [{ key: 'cross', label: `Poser ${ITEMS[h].the}`, run: () => { s.putDown('island', this.player.z); this.host.gesture('put'); this.host.sound.pick(); } }], text: s.freeSpot('island', 0) < 0 ? 'Plus de place ici.' : undefined };
+    const s = this.state, h = s.hand, list = s.onSpots('island'), i = list[this.pick % Math.max(1, list.length)], key = `k-island-${h}-${list}-${i}-${this.host.card()}`, icon = 'box' as const;
+    if (h) return { key, icon, tip: s.freeSpot('island', 0) < 0 ? 'Plus de place ici' : 'L’îlot : posez ici', actions: s.freeSpot('island', this.player.z) < 0 ? [] : [{ key: 'cross', label: `Poser ${ITEMS[h].the}`, short: 'Poser', run: () => { s.putDown('island', this.player.z); this.host.gesture('put'); this.host.sound.pick(); } }] };
     const no = this.hands();
-    if (!list.length || no) return { key, title, text: no ?? 'Un bon endroit pour poser ce que vous tenez.', actions: [] };
-    return { key, title, actions: [{ key: 'cross', label: `Prendre ${ITEMS[i].the}`, run: () => { if (s.take(i)) this.took(i); } }, ...(list.length > 1 ? [{ key: 'triangle' as Key, label: 'Suivant', run: () => { this.pick++; } }] : [])] };
+    if (!list.length || no) return { key, icon, tip: no ?? 'L’îlot : on y pose ses affaires', actions: [] };
+    return { key, icon, tip: `Sur l’îlot : ${ITEMS[i].the}`, actions: [{ key: 'cross', label: `Prendre ${ITEMS[i].the}`, short: 'Prendre', run: () => { if (s.take(i)) this.took(i); } }, ...(list.length > 1 ? [{ key: 'triangle' as Key, label: 'Suivant', short: 'Suivant', run: () => { this.pick++; } }] : [])] };
   }
   interactables(): Interactable[] {
     const band = (z0: number, z1: number, x0: number) => (x: number, z: number) => Math.hypot(Math.max(0, x0 - x), Math.max(0, z0 - z, z - z1));
@@ -276,8 +276,8 @@ export class Kitchen {
     if (!this.label()?.drink) return false;
     this.host.gesture('drink');
     this.host.sound.sip();
-    setTimeout(() => { if (this.state.sip() && this.state.handCup?.level === 0) this.host.toast('Il ne reste plus une goutte.'); }, 1100);
+    setTimeout(() => { if (this.state.sip() && this.state.handCup?.level === 0) this.host.toast('Il ne reste plus une goutte'); }, 1100);
     return true;
   }
-  tidy() { const h = this.state.tidy(); if (h) { this.host.toast(`${cap(ITEMS[h].the)} : à sa place.`); this.host.sound.pick(); } }
+  tidy() { const h = this.state.tidy(); if (h) { this.host.toast(`${cap(ITEMS[h].the)} : à sa place`); this.host.sound.pick(); } }
 }
