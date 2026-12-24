@@ -45,7 +45,7 @@ export type Footprint = {
   solid: boolean;
   /** la caméra est bloquée (objets hauts) */
   camera?: boolean;
-  /** emplacement gardé libre pour les parties 2 et 3 */
+  /** emplacement gardé libre pour la suite */
   reserved?: boolean;
   /** chevauchement voulu (train sous le sapin, tapis sous les meubles) */
   under?: boolean;
@@ -65,10 +65,11 @@ export const FOOTPRINTS: Footprint[] = [
   { id: 'side', label: 'Guéridon', shape: 'cyl', x: 4.3, z: -3.35, w: 0.42, d: 0.42, h: 0.5, solid: true },
   { id: 'plant-ne', label: 'Plante', shape: 'cyl', x: 5.4, z: -4.35, w: 0.7, d: 0.7, h: 1.3, solid: true },
   { id: 'plant-sw', label: 'Plante', shape: 'cyl', x: -5.45, z: 4.4, w: 0.7, d: 0.7, h: 1.3, solid: true },
-  { id: 'cat', label: 'Panier du chat', shape: 'cyl', x: -4.8, z: 2.9, w: 0.6, d: 0.6, h: 0.3, solid: false, reserved: true },
+  { id: 'cat', label: 'Panier du chat', shape: 'cyl', x: -4.8, z: 2.95, w: 0.8, d: 0.8, h: 0.2, solid: true },
   { id: 'piano', label: 'Piano', shape: 'box', x: -3.5, z: 4.67, w: 1.5, d: 0.62, h: 1.25, solid: false, reserved: true },
   { id: 'bench', label: 'Banc', shape: 'box', x: -3.5, z: 3.85, w: 0.75, d: 0.35, h: 0.5, solid: false, reserved: true },
-  { id: 'litter', label: 'Litière', shape: 'box', x: 5.4, z: 4.4, w: 0.55, d: 0.45, h: 0.3, solid: false, reserved: true },
+  { id: 'litter', label: 'Litière', shape: 'box', x: 5.4, z: 4.4, w: 0.7, d: 0.5, h: 0.16, solid: true },
+  { id: 'bowls', label: 'Gamelles du chat', shape: 'box', x: 7.3, z: -0.74, w: 0.82, d: 0.38, h: 0.1, solid: true },
   { id: 'counter-e', label: 'Plan de travail', shape: 'box', x: 9.7, z: 1.65, w: 0.6, d: 5.3, h: 0.92, solid: true },
   { id: 'fridge', label: 'Réfrigérateur', shape: 'box', x: 9.65, z: 4.65, w: 0.7, d: 0.7, h: 2.05, solid: true, camera: true },
   { id: 'island', label: 'Îlot', shape: 'box', x: 8.05, z: 1.6, w: 0.85, d: 1.9, h: 0.92, solid: true },

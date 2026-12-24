@@ -26,6 +26,10 @@ import { Train } from './tree/train.ts';
 import { Fireworks } from './tree/fireworks.ts';
 import { Player } from './player/player.ts';
 import { Dressing, type Gesture } from './player/avatar.ts';
+import { Cat } from './cat/cat.ts';
+import { answer, greet, type Context, type Reply } from './cat/talk.ts';
+import { CAT_NAME_MAX, remember, tidy, type CatData } from './cat/memory.ts';
+import { Bubble } from './ui/bubble.ts';
 import type { Look } from './player/wardrobe.ts';
 import { FollowCamera, type Shot } from './player/camera.ts';
 
@@ -58,6 +62,8 @@ export class Salon {
   private input!: Input;
   private near = new Proximity();
   private outside!: Outside; private fire!: Fire; private count!: Countdown;
+  cat!: Cat;
+  private bubble = new Bubble();
   private tree!: Tree; private train!: Train; private works!: Fireworks;
   physics!: Physics; player!: Player;
   private key!: THREE.SpotLight; private hearth!: THREE.PointLight;
@@ -94,7 +100,7 @@ export class Salon {
     const q = PROFILES[this.level], a = this.assets;
     setTaps(q.taps);
     const fonts = Promise.all([document.fonts.load('800 64px Figtree', '0123456789é'), document.fonts.load('500 16px Figtree')]).catch(() => []);
-    const [house, physics] = await Promise.all([loadHouse(a), a.track(6, () => Physics.create(START)), fonts]);
+    const [house, pieces, physics] = await Promise.all([loadHouse(a), a.pieces('chat.bin', 2), a.track(6, () => Physics.create(START)), fonts]);
     this.physics = physics;
     this.outside = new Outside(q);
     const glow = glowTexture(), scene = this.scene;
@@ -109,10 +115,15 @@ export class Salon {
     this.works.onBurst = (pan) => this.sound.boom(pan);
     this.player = new Player();
     this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, p.x < SALON.x1); };
+    const cat = this.cat = new Cat(pieces);
+    cat.brain.food = this.store.data.cat.food; cat.brain.water = this.store.data.cat.water; cat.things.fill(cat.brain.food, cat.brain.water);
+    cat.brain.onEat = () => this.keep({ food: cat.brain.food, water: cat.brain.water });
+    cat.onPurr = () => this.sound.purr();
+    cat.onLap = (eat) => { if (Math.hypot(cat.brain.x - this.physics.pos.x, cat.brain.z - this.physics.pos.z) < 3.5) { if (eat) this.sound.crunch(); else this.sound.lick(); } };
     const extra = decor();
-    scene.add(house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root);
+    scene.add(house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group);
     this.lights(q.shadow);
-    const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...this.count.group.children as THREE.Mesh[]];
+    const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...cat.things.statics, ...this.count.group.children as THREE.Mesh[]];
     this.capture(statics, q.cube, pm);
     this.compose();
     this.wishes.onChange(() => this.refreshWishes());
@@ -169,7 +180,7 @@ export class Salon {
    * pour les reflets des objets et de la vitre.
    */
   private capture(statics: THREE.Object3D[], size: number, pm: THREE.PMREMGenerator) {
-    this.player.root.visible = this.train.group.visible = false;
+    this.player.root.visible = this.train.group.visible = this.cat.model.root.visible = false;
     const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cam = new THREE.CubeCamera(0.1, 80, rt);
     cam.position.set(0, 2.1, 0);
@@ -188,7 +199,7 @@ export class Salon {
     this.scene.environment = pm.fromCubemap(rt.texture).texture;
     before?.dispose();
     this.outside.setReflection(rt.texture);
-    this.outside.glass.visible = this.player.root.visible = this.train.group.visible = true;
+    this.outside.glass.visible = this.player.root.visible = this.train.group.visible = this.cat.model.root.visible = true;
     this.scene.remove(cam);
   }
   private compose() {
@@ -238,6 +249,7 @@ export class Salon {
     change: (p: Partial<Settings>) => this.store.set(p),
     level: () => LEVELS[this.level],
     persistent: () => this.wishes.persistent,
+    forget: () => this.keep({ memories: [] }),
     fitting: (on: boolean) => this.fit(on),
     exportData: () => {
       const b = new Blob([JSON.stringify(makeBackup(this.store.data, this.wishes.list, Date.now()), null, 2)], { type: 'application/json' });
@@ -264,9 +276,12 @@ export class Salon {
   /* ----------------------------------------------------------- commandes */
   private controls() {
     const i = this.input = new Input(this.renderer.domElement, { stick: this.ui.stick, knob: this.ui.knob, pads: this.ui.pads });
+    const u = this.bubble;
+    u.onSend = (t) => void this.hear(t); u.onPet = () => this.pet(); u.onClose = () => this.leaveCat(); u.onFocus = () => this.talkView();
+    u.onRename = () => { this.naming = true; this.showCat(); this.say('Tu veux changer mon nom ? Écris le nouveau.'); this.bubble.focus(); };
     i.onMode = (t) => this.ui.setTouch(t);
     this.ui.setTouch(i.touch);
-    i.onLook = (x, y) => this.camera.rotate(x, y);
+    i.onLook = (x, y) => { if (this.chat && !this.bubble.typing) { this.chat = null; this.own = true; } this.camera.rotate(x, y); };
     i.onKey = (k) => this.press(k);
     i.onNav = (d) => this.ui.navigate(d);
     i.onStart = () => this.openSettings();
@@ -308,6 +323,11 @@ export class Salon {
     if (this.cinema === 'on' && this.camera.fixed && (k === 'circle' || k === 'cross')) { this.cinema = 'skipped'; return; }
     if (this.mode === 'seated' && k === 'circle' && !this.ui.busy) { this.stand(); return; }
     if (this.ui.press(k)) return;
+    if (this.bubble.open) {
+      if (k === 'square') { this.bubble.focus(); return; }
+      if (k === 'triangle') { this.pet(); return; }
+      if (k === 'circle' || k === 'cross') { this.leaveCat(); return; }
+    }
     this.intro = 0;
     if (this.close && k === 'circle') { this.close = false; return; }
     if (k === 'triangle') this.ui.inventory(this.store.data.name, this.wishes.carried, this.wishes.hung);
@@ -350,15 +370,98 @@ export class Salon {
       return { key: `sofa-${front}`, title: 'Canapé', text: front ? 'La meilleure place, face au feu.' : 'Passez du côté de la cheminée pour vous asseoir.', actions: front ? [{ key: 'square', label: 'S’asseoir', run: () => this.sit() }] : [] };
     } });
     n.add({ id: 'fire', name: 'Cheminée', distance: foot('fireplace'), target: at(SALON.x0, 1), panel: () => ({
-      key: `fire-${this.close}-${this.over}`, title: 'Cheminée', text: this.over ? 'L’heure est passée. Bonne année !' : `Le compte à rebours vise le ${new Date(this.target).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/^1 /, '1er ')}.`,
-      actions: [{ key: 'square', label: 'Attiser le feu', run: () => { this.fire.stir(); this.sound.paper(); } }, { key: 'triangle', label: this.close ? 'Reculer' : 'Voir de près', run: () => { this.close = !this.close; } }],
+      key: `fire-${this.close}-${this.over}-${this.fire.on}`, title: 'Cheminée', text: this.over ? 'L’heure est passée. Bonne année !' : `Le compte à rebours vise le ${new Date(this.target).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/^1 /, '1er ')}.`,
+      actions: [{ key: 'square', label: this.fire.on ? 'Attiser le feu' : 'Rallumer le feu', run: () => { this.fire.stir(); this.sound.paper(); } }, { key: 'triangle', label: this.close ? 'Reculer' : 'Voir de près', run: () => { this.close = !this.close; } }],
     }) });
     n.add({ id: 'plaque', name: 'Plaque', distance: (x, z) => Math.hypot(x - PLAQUE.x, Math.max(0, PLAQUE.z - z - 0.05)), target: at(PLAQUE.x, PLAQUE.z), panel: () => ({ key: 'plaque', title: 'Contacter Teddy', text: 'Sur Instagram : @_teddy_flex', actions: [{ key: 'square', label: 'Ouvrir Instagram', run: () => { window.open(INSTAGRAM, '_blank', 'noopener,noreferrer'); } }] }) });
+    n.add({ id: 'cat', name: 'Chat', open: 1.5, close: 2, bonus: 0.7, distance: (x, z) => Math.hypot(this.cat.brain.x - x, this.cat.brain.z - z), target: () => this.cat.brain, panel: () => ({ key: 'cat', title: '', actions: [] }) });
+    n.add({ id: 'bowls', name: 'Gamelles', distance: foot('bowls'), target: at(byId('bowls').x, byId('bowls').z), panel: () => {
+      const b = this.cat.brain, name = this.store.data.cat.name || 'le chat', food = b.food > 0.7, water = b.water > 0.7;
+      const pour = (what: 'food' | 'water') => () => { this.player.gesture('put'); this.sound.pour(what === 'water'); this.cat.pour(what); this.keep({ food: b.food, water: b.water }); if (what === 'food' && b.need.eat > 0.3) setTimeout(() => { if (b.eat()) this.sound.meow(true); }, 900); };
+      return { key: `bowls-${food}-${water}-${name}`, title: 'Gamelles', text: b.food <= 0.01 ? `Plus une croquette pour ${name}.` : `Il en reste assez pour ${name}.`, actions: [...(food ? [] : [{ key: 'square' as Key, label: 'Verser des croquettes', run: pour('food') }]), ...(water ? [] : [{ key: 'triangle' as Key, label: 'Mettre de l’eau', run: pour('water') }])] };
+    } });
     n.add({ id: 'bay', name: 'Baie vitrée', distance: (x, z) => Math.hypot(Math.max(0, Math.abs(x) - 4), z - SALON.z0), target: (x) => ({ x, z: SALON.z0 }), panel: () => {
       const heavy = this.outside.heavy.value > 0.7;
       return { key: `bay-${heavy}`, title: 'La forêt sous la neige', actions: [{ key: 'square', label: heavy ? 'Calmer la neige' : 'Neiger plus fort', run: () => { this.outside.heavy.value = heavy ? 0.55 : 1; } }] };
     } });
   }
+  /* ---------------------------------------------------------------- chat */
+  /** note quelque chose dans la mémoire du chat */
+  private keep(p: Partial<CatData>) { this.store.set({ cat: { ...this.store.data.cat, ...p } }); }
+  private naming = false;
+  private said = '';
+  /** plan rapproché pendant la conversation */
+  private chat: Shot | null = null;
+  /** immobile près du chat depuis (s) ; le visiteur a repris la caméra en main */
+  private still = 0; private own = false;
+  /** s'approche du chat pour le caresser */
+  private reachCat = 0;
+  private context(): Context {
+    const c = this.store.data.cat, s = split(this.clock.now(), this.target);
+    return { player: this.store.data.name, cat: c.name, memories: c.memories, left: this.left(s), over: this.over, food: this.cat.brain.food, fire: this.fire.on, train: this.store.data.train };
+  }
+  private left(s: ReturnType<typeof split>) {
+    const n = (v: number, w: string) => (v ? `${v} ${w}${v > 1 && w !== 'min' ? 's' : ''}` : ''), list = (s.days ? [n(s.days, 'jour'), n(s.hours, 'heure')] : s.hours ? [n(s.hours, 'heure'), n(s.minutes, 'minute')] : [n(s.minutes, 'minute'), n(s.seconds, 'seconde')]).filter(Boolean);
+    return list.join(' et ') || 'moins d’une seconde';
+  }
+  private say(t: string) { this.said = t; this.bubble.say(t); this.cat.model.talking = Math.min(3.2, 0.5 + t.length * 0.035); this.sound.meow(t.length < 30); }
+  private showCat() {
+    const c = this.store.data.cat;
+    if (!c.name) this.naming = true;
+    if (!this.bubble.open) this.said = '';
+    this.bubble.show({ name: c.name, naming: this.naming, canPet: !this.naming });
+    this.ui.hint(['square', 'triangle']);
+    if (!this.said) { if (this.cat.brain.asleep) { this.said = greet(this.context(), true); this.bubble.say(this.said); } else this.say(greet(this.context(), false)); }
+  }
+  private hideCat() { if (!this.bubble.open) return; this.bubble.hide(); this.ui.hint([]); this.chat = null; this.camera.pan(null); this.naming = this.own = false; this.still = this.reachCat = 0; this.cat.brain.attention = false; }
+  private leaveCat() { this.near.dismiss(); this.hideCat(); }
+  /** la caméra se met de côté pour voir le joueur et le chat */
+  private talkView() {
+    if (this.chat || this.mode !== 'free') return;
+    const p = this.physics.pos, b = this.cat.brain, dx = b.x - p.x, dz = b.z - p.z, l = Math.max(0.3, Math.hypot(dx, dz)), mid = new THREE.Vector3(p.x + dx * 0.62, 0.8, p.z + dz * 0.62);
+    const best = [1.15, -1.15, 0.7, -0.7, 1.7, -1.7, 2.3, -2.3].map((a) => { const h = Math.atan2(-dx, -dz) + a, d = new THREE.Vector3(Math.sin(h), 0.22, Math.cos(h)).normalize(); return { d, free: this.physics.sight(mid, d, 2.5), a }; }).sort((q, r) => Math.min(2.5, r.free) - Math.abs(r.a) * 0.12 - (Math.min(2.5, q.free) - Math.abs(q.a) * 0.12))[0];
+    const at = mid.clone().addScaledVector(best.d, Math.max(0.9, Math.min(1.35 + l * 0.8, best.free - 0.05)));
+    this.chat = { pos: [at.x, at.y, at.z], look: [mid.x, 0.72, mid.z] };
+  }
+  private pet() {
+    const b = this.cat.brain;
+    if (this.mode !== 'free' || this.naming) return;
+    this.talkView();
+    b.wake();
+    this.reachCat = 2.5;
+  }
+  private stroke() { this.reachCat = 0; this.player.gesture('stroke'); this.cat.petting = 4.2; this.said = 'Prrrr…'; this.bubble.say(this.said); }
+  private async hear(message: string) {
+    this.talkView();
+    if (this.naming) {
+      const name = tidy(message, CAT_NAME_MAX);
+      if (!name) return;
+      this.naming = false;
+      this.keep({ name });
+      this.bubble.show({ name, naming: false, canPet: true });
+      this.cat.model.happy = 2.5;
+      this.say(`${name}… J’aime beaucoup. Enchanté, ${this.store.data.name} !`);
+      return;
+    }
+    this.cat.brain.wake();
+    this.act(answer(message, this.context()));
+  }
+  /** le chat répond, et fait ce qu'on lui a demandé */
+  private act(r: Reply) {
+    const c = this.store.data.cat, b = this.cat.brain;
+    if (r.forget) this.keep({ memories: [] });
+    if (r.memory) this.keep({ memories: remember(c.memories, r.memory) });
+    if (r.rename) { this.keep({ name: r.rename }); this.bubble.show({ name: r.rename, naming: false, canPet: true }); }
+    this.say(r.action === 'temps_restant' && !this.over ? `${r.text} Il reste ${this.left(split(this.clock.now(), this.target))}.` : r.text);
+    const free = () => { this.chat = null; this.bubble.blur(); };
+    if (r.action === 'cheminee_allumer') this.fire.stir();
+    else if (r.action === 'cheminee_eteindre') { this.fire.on = false; this.sound.paper(); }
+    else if (r.action === 'train_marche' || r.action === 'train_arret') { const on = r.action === 'train_marche'; if (on !== this.store.data.train) { this.store.set({ train: on }); if (on) this.sound.whistle(); } }
+    else if (r.action === 'me_guider') { free(); b.guide(r.place ?? 'sapin'); }
+    else if (r.action === 'venir') b.come();
+    else if (r.action === 'dormir') { free(); b.sleep(); }
+  }
+
   private treePanel() {
     const c = this.wishes.carried;
     if (c) return { key: `tree-hang-${c.id}-${this.slot === null}`, title: 'Accrocher la carte', quote: { text: c.text, color: CARD_COLORS[c.color] }, text: this.slot === null ? 'Plus de place ici : faites le tour du sapin.' : undefined,
@@ -393,6 +496,7 @@ export class Salon {
     this.input.enabled = true;
     // plan large de la pièce, puis la caméra vient se placer derrière le joueur
     this.intro = 3.4;
+    this.cat.brain.welcome();
     this.ui.toast(`Bienvenue, ${this.store.data.name}.`);
     if (!document.hidden) this.resume();
   }
@@ -426,6 +530,8 @@ export class Salon {
     this.train.update(dt, p);
     this.physics.setCars(this.train.positions());
     this.physics.step();
+    this.cat.brain.attention = this.bubble.open;
+    this.cat.update(dt, p);
     // horloge : seule la date compte, jamais un minuteur
     const s = split(now, this.target), over = now >= this.target;
     if (this.replay !== null && (now - this.replay) / 1000 > FINALE.end) this.replay = null;
@@ -450,7 +556,7 @@ export class Salon {
     shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar(0.4 + 0.6 * fin.room).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
-    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.intro > 0 ? SHOTS.intro : null;
+    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.intro > 0 ? SHOTS.intro : null;
     this.camera.setShot(shot);
     document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
     this.camera.update(dt, p, this.physics);
@@ -482,6 +588,8 @@ export class Salon {
     const free = this.mode === 'free' && !this.camera.fixed && !this.ui.busy;
     if (l > 0.05 && this.mode === 'seated' && !this.ui.busy) this.stand();
     if (l > 0.05 && this.close) this.close = false;
+    if (l > 0.05 && this.chat && !this.bubble.typing) this.chat = null;
+    if (this.chat && this.cat.brain.busyWalking) this.chat = null;
     if (free && l > 0.05) {
       const want = (this.input.run ? RUN : WALK) * Math.min(1, l);
       this.speed += (want - this.speed) * (1 - Math.exp(-dt * 9));
@@ -495,6 +603,14 @@ export class Salon {
       this.walked += done;
       if (this.walked > 6) this.ui.hideHelp();
     } else this.speed = 0;
+    this.still = l > 0.05 ? 0 : this.still + dt;
+    if (this.reachCat > 0 && this.mode === 'free') {
+      const dx = this.cat.brain.x - p.x, dz = this.cat.brain.z - p.z, d = Math.hypot(dx, dz);
+      if (l > 0.05) this.reachCat = 0;
+      else if ((this.reachCat -= dt) <= 0 || Math.abs(d - 0.66) < 0.04) this.stroke();
+      else { const v = 1.1 * Math.sign(d - 0.66), st = Math.min(Math.abs(d - 0.66), Math.abs(v) * dt) * Math.sign(v); this.physics.move((dx / d) * st, (dz / d) * st); if (v > 0) { pose = 'walk'; speed = 1.1; } }
+    }
+    if (this.chat && this.mode === 'free') pl.turn(Math.atan2(this.cat.brain.x - p.x, this.cat.brain.z - p.z), dt, 6);
     if (this.mirror && this.mode === 'free') { pl.heading += dt * 0.6; pl.root.rotation.y = pl.heading; }
     if (this.mode === 'to-seat') {
       const dx = SEAT.stand.x - p.x, dz = SEAT.stand.z - p.z, d = Math.hypot(dx, dz);
@@ -520,7 +636,7 @@ export class Salon {
 
   private proximity(dt: number, t: number) {
     const p = this.physics.pos, f = this.camera.forward;
-    if ((this.cinema === 'on' || this.intro > 0) && this.camera.fixed) { if (this.ui.shown && !this.ui.busy) this.ui.hide(); this.tree.mark(null, t); return; }
+    if ((this.cinema === 'on' || this.intro > 0) && this.camera.fixed) { if (this.ui.shown && !this.ui.busy) this.ui.hide(); this.hideCat(); this.tree.mark(null, t); return; }
     // regard : moitié caméra, moitié personnage
     let fx = f.x + Math.sin(this.player.heading) * 0.8, fz = f.z + Math.cos(this.player.heading) * 0.8;
     const fl = Math.hypot(fx, fz);
@@ -536,11 +652,20 @@ export class Salon {
     this.reading = holding ? null : nearest(this.wishes.hung.map((w) => ({ slot: w.slot, w })), 1.15)?.w ?? null;
     this.tree.mark(this.near.current?.id === 'tree' && !this.ui.busy ? this.slot : null, t);
 
-    if (this.mode === 'seated') { if (!this.ui.busy) this.ui.show(this.seatPanel()); return; }
-    if (this.mode !== 'free') return;
-    const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close);
-    if (this.ui.busy) return;
+    if (this.mode === 'seated') { if (!this.ui.busy) this.ui.show(this.seatPanel()); this.hideCat(); return; }
+    if (this.mode !== 'free') { this.hideCat(); return; }
+    const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close || this.chat !== null);
+    if (this.ui.busy) { this.hideCat(); return; }
+    if (c?.id === 'cat') { this.ui.hide(); this.close = false; this.showCat(); if (this.still > 0.7 && !this.own && !this.cat.brain.busyWalking) this.talkView(); this.follow(); return; }
+    this.hideCat();
     if (c) this.ui.show(c.panel()); else { this.ui.hide(); this.close = false; }
+  }
+  /** la bulle reste au-dessus de la tête du chat */
+  private follow() {
+    const v = this.cat.model.top(new THREE.Vector3()), cam = this.camera.camera, vv = window.visualViewport, hidden = this.bubble.typing && vv ? Math.max(0, innerHeight - vv.height) : 0;
+    this.camera.pan(hidden > 60 ? { x: 0, y: -hidden * 0.34 } : null);
+    v.project(cam);
+    this.bubble.place((v.x * 0.5 + 0.5) * innerWidth, v.z < 1 ? (0.5 - v.y * 0.5) * innerHeight : innerHeight * 0.6);
   }
   private seatPanel() { return { key: 'seat', title: 'Au coin du feu', actions: [{ key: 'circle' as Key, label: 'Se lever', run: () => this.stand() }] }; }
 }

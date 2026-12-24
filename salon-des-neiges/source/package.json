@@ -15,6 +15,7 @@
     "plan": "node tools/plan.ts",
     "assets:sources": "bash tools/fetch-sources.sh",
     "assets:house": "node tools/build-house.ts",
+    "assets:cat": "node tools/build-cat.ts",
     "assets:avatars": "node tools/build-avatars.ts"
   },
   "dependencies": {

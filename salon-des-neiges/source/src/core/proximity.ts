@@ -18,6 +18,11 @@ export type Interactable = {
   /** point visé, pour savoir si on le regarde */
   target: (x: number, z: number) => { x: number; z: number };
   panel: () => PanelView;
+  /** distances propres à cet objet, sinon OPEN_AT et CLOSE_AT */
+  open?: number;
+  close?: number;
+  /** passe devant les autres quand on hésite */
+  bonus?: number;
 };
 export const OPEN_AT = 1.2;
 export const CLOSE_AT = 1.7;
@@ -38,18 +43,18 @@ export class Proximity {
   update(dt: number, x: number, z: number, fx: number, fz: number, locked = false) {
     for (const id of this.muted) {
       const it = this.items.find((i) => i.id === id);
-      if (!it || it.distance(x, z) > CLOSE_AT) this.muted.delete(id);
+      if (!it || it.distance(x, z) > (it.close ?? CLOSE_AT)) this.muted.delete(id);
     }
-    if (this.current && this.current.distance(x, z) > CLOSE_AT) { this.current = null; this.rival = null; }
+    if (this.current && this.current.distance(x, z) > (this.current.close ?? CLOSE_AT)) { this.current = null; this.rival = null; }
     let best: Interactable | null = null, score = -Infinity;
     for (const it of this.items) {
       const d = it.distance(x, z);
-      if (d >= OPEN_AT || this.muted.has(it.id)) continue;
+      if (d >= (it.open ?? OPEN_AT) || this.muted.has(it.id)) continue;
       const t = it.target(x, z);
       const l = Math.hypot(t.x - x, t.z - z);
       const look = l < 0.05 ? 1 : ((t.x - x) * fx + (t.z - z) * fz) / l;
       if (look < LOOK) continue;
-      const s = look - d * 0.45;
+      const s = look - d * 0.45 + (it.bonus ?? 0);
       if (s > score) { score = s; best = it; }
     }
     if (locked || !best || best === this.current) { this.rival = null; return this.current; }

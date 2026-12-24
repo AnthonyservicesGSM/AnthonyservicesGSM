@@ -13,6 +13,8 @@ export class Fire {
   group = new THREE.Group();
   private power = { value: 1 };
   private boost = 0;
+  /** allumé ou éteint */
+  on = true;
   /** intensité lumineuse du foyer, 0.7 à 1.8 environ */
   level = 1;
 
@@ -27,7 +29,7 @@ export class Fire {
         void main() { float x = vUv.x * 9. + uSeed, y = vUv.y, t = uTime * 1.5;
           x += ( vn( vec2( x * .8, y * 2.2 - t ) ) - .5 ) * 1.1 * y;
           float tongue = pow( abs( sin( x * 1.7 + sin( t * .7 + x ) * .5 ) ), .8 ) * .5 + vn( vec2( x * 1.6, t * 1.1 ) ) * .55;
-          float ends = smoothstep( 0., .1, vUv.x ) * smoothstep( 0., .1, 1. - vUv.x );
+          float ends = smoothstep( 0., .1, vUv.x ) * smoothstep( 0., .1, 1. - vUv.x ) * smoothstep( 0., .6, uPower );
           float top = ( .16 + .62 * tongue ) * ends * uK * ( .72 + .28 * uPower ), f = 1. - y / max( .001, top );
           if ( f <= 0. ) discard;
           float w = fwidth( f ) * 1.5; vec3 c = mix( vec3( 1.5, .3, .1 ), vec3( 1.9, .72, .14 ), smoothstep( .3 - w, .3 + w, f ) ); c = mix( c, vec3( 2.3, 1.5, .55 ), smoothstep( .62 - w, .62 + w, f ) );
@@ -55,10 +57,11 @@ export class Fire {
     }));
     [flame(FACE - 0.3, 3.1, 1), flame(FACE - 0.2, 7.7, 0.72), embers, glass].forEach((m, i) => { m.renderOrder = 5 + i * 0.1; this.group.add(m); });
   }
-  stir() { this.boost = 1; }
+  stir() { this.on = true; this.boost = 1; }
   update(dt: number, t: number) {
     this.boost = Math.max(0, this.boost - dt / 14);
-    const p = 1 + this.boost * 0.9;
+    const p = this.on ? 1 + this.boost * 0.9 : 0;
+    this.group.children.forEach((m, i) => { if (i < 3) m.visible = this.power.value > 0.02; });
     this.power.value += (p - this.power.value) * Math.min(1, dt * 3);
     this.level = this.power.value * (0.86 + 0.1 * Math.sin(t * 7.1) * Math.sin(t * 3.3 + 1) + 0.07 * Math.sin(t * 13.7 + 2) + 0.05 * Math.sin(t * 23));
   }
