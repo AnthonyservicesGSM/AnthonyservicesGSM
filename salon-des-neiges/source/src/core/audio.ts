@@ -135,6 +135,8 @@ export class Sound {
   squeak() { this.via('steps', () => { for (let i = 0; i < 3; i++) this.burst({ f: 1100 + Math.random() * 700, q: 3, gain: 0.07, dur: 0.05, at: i * 0.035 }); }); }
   thump() { this.via('steps', () => { this.burst({ f: 180, type: 'lowpass', gain: 0.35, dur: 0.12 }); this.burst({ f: 900, q: 1, gain: 0.09, dur: 0.1, at: 0.02 }); }); }
   crack() { this.via('steps', () => { for (const [i, f] of [2600, 1900].entries()) this.burst({ f, q: 2, gain: 0.14, dur: 0.025, at: i * 0.03 }); }); }
+  /** la maison apparaît : des clochettes qui montent */
+  arrive() { this.via('kitchen', () => { [523, 659, 784, 988, 1175, 1318, 1568, 1976].forEach((f, i) => this.bell(f, 0.02 + i * 0.0025, i * 0.33, 1.8)); }); }
   /** déclic de l'appareil photo */
   shutter() { this.via('kitchen', () => { this.burst({ f: 2600, q: 1.5, gain: 0.16, dur: 0.03 }); this.burst({ f: 1500, q: 1.5, gain: 0.14, dur: 0.05, at: 0.07 }); }); }
   /** doigt dans le sable ou la neige */
