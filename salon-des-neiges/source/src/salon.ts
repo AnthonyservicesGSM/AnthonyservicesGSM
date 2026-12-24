@@ -45,6 +45,7 @@ import { Marks, type Pad, PADS } from './snow/marks.ts';
 import { Snowman } from './snow/snowman.ts';
 import { Drawing } from './ui/draw.ts';
 import { PhotoMode } from './ui/photo.ts';
+import { drone, FLIGHT, REVEAL, RevealEffect } from './world/reveal.ts';
 import { LookEffect } from './world/look.ts';
 import { PianoKeys } from './ui/keys.ts';
 import { musicPanel } from './ui/music-panel.ts';
@@ -90,6 +91,11 @@ export class Salon {
   private drawing!: Drawing;
   photo!: PhotoMode;
   private look = new LookEffect();
+  private reveal = new RevealEffect();
+  private veil!: EffectPass;
+  /** secondes depuis l'arrivée ; null : la maison est là */
+  arrival: number | null = null;
+  private flight: Shot = { pos: [1.2, 1, 1.6], look: [-3.3, 1.5, -2.4] };
   readonly keys = new PianoKeys();
   readonly jukebox = new Jukebox(() => this.sound.engine);
   private voice: PianoVoice | null = null;
@@ -197,7 +203,23 @@ export class Salon {
     this.player.root.position.copy(this.physics.pos);
     this.player.update(0.016);
     await this.renderer.compileAsync(this.scene, this.camera.camera).catch(() => {});
+    // la première image de l'apparition est prête avant que l'accueil s'efface
+    this.arrival = 0; this.camera.setShot(this.flight); this.camera.update(1, this.physics.pos, this.physics); this.reveal.at(0, this.camera.camera); this.veil.enabled = true;
     this.composer.render(0.016);
+  }
+  /** la maison se dessine en 3 s pendant le vol, puis la caméra rejoint le personnage */
+  private arrive(dt: number) {
+    if (this.arrival === null) return;
+    const t = (this.arrival += dt); Object.assign(this.flight, drone(t));
+    this.veil.enabled = t < REVEAL + 0.05;
+    if (t >= FLIGHT) this.skip();
+  }
+  /** « Passer » */
+  private skip() {
+    if (this.arrival === null) return;
+    this.arrival = null; this.veil.enabled = false; this.intro = 0; document.body.classList.remove('arriving'); document.querySelector<HTMLElement>('#skip')!.hidden = true;
+    this.cat.brain.welcome();
+    this.ui.toast(`Bienvenue, ${this.store.data.name}`, 'tree', true);
   }
   private wanted = '';
   private async wear(look: Look) {
@@ -255,6 +277,7 @@ export class Salon {
     this.composer = new EffectComposer(this.renderer, { frameBufferType: THREE.HalfFloatType, multisampling: q.msaa });
     const cam = this.camera.camera;
     this.composer.addPass(new RenderPass(this.scene, cam));
+    this.composer.addPass((this.veil = new EffectPass(cam, this.reveal))); this.veil.enabled = false;
     this.composer.addPass(new EffectPass(cam, this.ink,
       new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.12, luminanceSmoothing: 0.25, intensity: 0.55, radius: 0.7, levels: q.bloomLevels }),
       new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), this.look));
@@ -354,6 +377,7 @@ export class Salon {
     const d = (this.drawing = new Drawing(this.camera.camera));
     const ph = (this.photo = new PhotoMode(this.camera)); ph.onChange = () => this.lens(); ph.onLeave = () => this.offPhoto(); ph.onTrouble = (t) => this.ui.toast(t, 'warn'); ph.shoot = (w, h) => this.develop(w, h);
     ph.roomy = () => this.level !== 'leger' && this.renderer.capabilities.maxTextureSize >= 4096 && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) >= 4;
+    document.querySelector('#skip')!.addEventListener('click', () => this.skip());
     document.querySelector('#btn-photo')!.addEventListener('click', () => this.snapshot());
     d.onLeave = () => this.undraw(); d.onRub = (snow) => this.sound.rub(snow);
     d.onErase = (yes) => this.ui.confirm('Effacer le dessin ?', 'Le carré redeviendra tout lisse.', 'Effacer', yes);
@@ -405,6 +429,7 @@ export class Salon {
     });
   }
   private press(k: Key) {
+    if (this.arrival !== null) { this.skip(); return; }
     if (this.cinema === 'on' && this.camera.fixed && (k === 'circle' || k === 'cross')) { this.cinema = 'skipped'; return; }
     if (this.mode === 'seated' && k === 'circle' && !this.ui.busy) { this.stand(); return; }
     if (this.photo.open) { if (k === 'circle') this.photo.back(); return; }
@@ -708,10 +733,9 @@ export class Salon {
   start() {
     this.started = true;
     this.input.enabled = true;
-    // plan large de la pièce, puis la caméra vient se placer derrière le joueur
-    this.intro = 3.4;
-    this.cat.brain.welcome();
-    this.ui.toast(`Bienvenue, ${this.store.data.name}`, 'tree', true);
+    // la maison apparaît, puis la caméra vient se placer derrière le joueur
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || this.clock.now() >= this.target) this.skip();
+    else { this.intro = FLIGHT + 1; document.body.classList.add('arriving'); document.querySelector<HTMLElement>('#skip')!.hidden = false; this.sound.arrive(); }
     if (!document.hidden) this.resume();
   }
   private resume() { if (this.running) return; this.running = true; this.last = performance.now(); requestAnimationFrame(this.frame); }
@@ -779,12 +803,15 @@ export class Salon {
     shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar((0.4 + 0.6 * fin.room) * (1 - shared.uGrey.value * 0.14 + shared.uSun.value * 0.12)).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
     if (this.photo.open) this.photo.update(p, this.physics);
+    this.arrive(dt);
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
-    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.photo.open ? this.photo.shot : this.chat ? this.chat : this.drawing.board ? this.drawing.shot() : this.keys.open ? SHOTS.piano : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
+    if (this.arrival !== null && this.intro <= 0) this.skip();
+    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.photo.open ? this.photo.shot : this.chat ? this.chat : this.drawing.board ? this.drawing.shot() : this.keys.open ? SHOTS.piano : this.kitchen.view ? this.kitchen.view : this.arrival !== null ? this.flight : this.intro > 0 ? SHOTS.intro : null;
     this.camera.setShot(shot);
     this.showStore(shot !== null && shot === this.kitchen.view);
     document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
     this.camera.update(dt, p, this.physics);
+    if (this.veil.enabled && this.arrival !== null) this.reveal.at(this.arrival, this.camera.camera);
     this.player.root.visible = !this.drawing.board && this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, p.y + 1.3, p.z)) > (this.cinema === 'on' && shot ? 2.6 : 0.62);
     this.proximity(dt, t);
     // sons

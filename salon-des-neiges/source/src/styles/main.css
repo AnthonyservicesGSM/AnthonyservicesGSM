@@ -98,6 +98,9 @@ body.cinema #tip { visibility: hidden; }
 #draw .bar2 { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 9px calc(8px + var(--sr)) calc(9px + var(--sb)) calc(8px + var(--sl)); background: var(--blanc); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 26px rgba(20, 24, 58, .2); }
 #draw .bar2 button { padding: 0 11px; font-size: 15px; } #draw .bar2 button:first-child { min-width: 72px; } #draw .bar2 .main { background: var(--rose); border-color: var(--rose); color: #fff; }
 .drawing #touch, .drawing #keys, .drawing #todo, .drawing #hand { display: none; } .drawing .panel, .drawing .tools { z-index: 2; }
+/* --------------------------------------------------------- apparition */
+.arriving #hud > :not(#skip) { visibility: hidden !important; }
+#skip { position: absolute; right: calc(20px + var(--sr)); bottom: calc(24px + var(--sb)); min-height: 48px; padding: 0 24px; border: 0; border-radius: 24px; background: rgba(255, 255, 255, .92); font-size: 16px; font-weight: 700; cursor: pointer; }
 /* --------------------------------------------------------------- photo */
 #btn-photo { position: absolute; top: calc(var(--bord) + var(--st) + 98px); right: calc(var(--bord) + var(--sr)); } @media (orientation: landscape) { #btn-photo { top: calc(var(--bord) + var(--st) + 54px); } }
 .drawing #btn-photo, .piano #btn-photo, .cinema #btn-photo, .typing #btn-photo, .fitting #btn-photo { display: none; }
