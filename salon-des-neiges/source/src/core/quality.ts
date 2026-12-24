@@ -36,7 +36,8 @@ export class Governor {
   private good = 0;
   private low = 0;
   private skip = 2;
-  readonly min: number;
+  /** plancher de résolution ; il descend encore si un petit téléphone peine */
+  min: number;
   constructor(min = 0.6) { this.min = min; }
   /** dt en secondes ; 'scale' = nouvelle échelle, 'lower' = descendre d'un niveau */
   feed(dt: number): 'scale' | 'lower' | null {

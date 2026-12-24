@@ -748,7 +748,7 @@ export class Salon {
     const change = this.gov.feed(raw);
     if (change === 'scale') this.resize();
     if (change === 'lower') {
-      if (this.store.data.quality === 'auto' && this.level !== 'leger') { this.auto = this.level === 'ultra' ? 'moyen' : 'leger'; this.setLevel(this.auto); } else { this.gov.scale = this.gov.min; this.resize(); }
+      if (this.store.data.quality === 'auto' && this.level !== 'leger') { this.auto = this.level === 'ultra' ? 'moyen' : 'leger'; this.setLevel(this.auto); } else { if (this.level === 'leger' && this.gov.min > 0.5) { this.gov.min = 0.48; this.composer.multisampling = 0; } this.gov.scale = this.gov.min; this.resize(); }
     }
     this.fps = Math.round(this.gov.fps);
     this.tick(Math.min(raw, 0.1));
