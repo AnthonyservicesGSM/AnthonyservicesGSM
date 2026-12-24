@@ -56,6 +56,10 @@ Dehors, quand il y a assez de neige, touchez **Boule**, puis marchez : la boule 
 
 Pour le décorer : la carotte est dans le frigo, les boutons, l'écharpe et le chapeau dans les tiroirs de la cuisine, et deux branches (les bras) sont au sol tout près. Il est gardé sur votre appareil, il rapetisse au dégel et reprend sa taille quand la neige revient. **Défaire** l'enlève après confirmation.
 
+## Traces et dessin
+
+Vos pas, ceux du chat et la boule laissent des traces dans la neige et le sable : elles s'effacent en 6 secondes. Près du carré de sable ou du carré de neige (quatre piquets de couleur), touchez **Dessin** : la vue passe au-dessus et le doigt creuse. Le premier bouton change l'épaisseur, **Gomme** rebouche, **Effacer** vide le carré, **Garder** enregistre. Les dessins restent sur votre appareil.
+
 ## Voir le final sans attendre minuit
 
 Ajoutez `?test=1` à la fin de l'adresse :

@@ -93,6 +93,11 @@ body.cinema #tip { visibility: hidden; }
 .keys i { position: absolute; top: 0; bottom: 0; border-radius: 0 0 8px 8px; font: 600 11px/1 Figtree, system-ui, sans-serif; color: var(--encre-2); }
 .keys .b { background: #fff; border: 1.5px solid var(--trait); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; } .keys .n { height: 60%; bottom: auto; background: var(--encre); z-index: 1; }
 .keys .on { background: var(--c); border-color: var(--c); color: #fff; }
+/* -------------------------------------------------------------- dessin */
+#draw { position: absolute; inset: 0; } #draw .field { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+#draw .bar2 { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 9px calc(8px + var(--sr)) calc(9px + var(--sb)) calc(8px + var(--sl)); background: var(--blanc); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 26px rgba(20, 24, 58, .2); }
+#draw .bar2 button { padding: 0 11px; font-size: 15px; } #draw .bar2 button:first-child { min-width: 72px; } #draw .bar2 .main { background: var(--rose); border-color: var(--rose); color: #fff; }
+.drawing #touch, .drawing #keys, .drawing #todo, .drawing #hand { display: none; } .drawing .panel, .drawing .tools { z-index: 2; }
 /* -------------------------------------------------------- mes musiques */
 .music .now { font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music .time { display: flex; align-items: center; gap: 10px; } .music .time input { flex: 1; min-width: 0; height: 32px; } .music .time small { color: var(--encre-2); font-variant-numeric: tabular-nums; }
