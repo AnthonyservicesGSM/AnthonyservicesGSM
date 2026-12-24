@@ -127,6 +127,8 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + d * 0.18); g.gain.setValueAtTime(0.13, t + d * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(b).connect(g).connect(this.bus.cat); o.start(t); v.start(t); o.stop(t + d + 0.05); v.stop(t + d + 0.05);
   }
+  /** la boule poussée par le chat */
+  bauble() { this.via('cat', () => { for (const [i, f] of [2100, 3150, 1650].entries()) this.burst({ f, q: 14, type: 'bandpass', gain: 0.16 - i * 0.04, dur: 0.07, at: i * 0.045 }); }); }
   purr() { this.via('cat', () => { for (let i = 0; i < 24; i++) this.burst({ f: 150, type: 'lowpass', gain: 0.055 * (0.55 + 0.45 * Math.sin((i / 24) * Math.PI)), dur: 0.036, at: i * 0.043 }); }); }
   door(open: boolean) { this.via('kitchen', () => { this.burst({ f: open ? 420 : 300, to: open ? 640 : 180, q: 1.2, gain: 0.07, dur: 0.16 }); if (!open) this.burst({ f: 160, type: 'lowpass', gain: 0.22, dur: 0.09, at: 0.13 }); }); }
   pick() { this.via('kitchen', () => { this.burst({ f: 1500, q: 2, gain: 0.05, dur: 0.04 }); this.tone(520, 0.025, 0.07, 0.01); }); }

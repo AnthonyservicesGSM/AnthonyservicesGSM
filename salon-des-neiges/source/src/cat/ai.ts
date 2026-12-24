@@ -7,7 +7,7 @@ import type { CatAction } from './talk.ts';
 import { MESSAGE_MAX, tidy } from './memory.ts';
 
 export const BRAIN_URL = 'https://shy-meadow-a6b4.moncoeurcapa.workers.dev/';
-const ACTIONS: CatAction[] = ['aucune', 'cheminee_allumer', 'cheminee_eteindre', 'train_marche', 'train_arret', 'me_guider', 'temps_restant', 'venir', 'dormir'];
+const ACTIONS: CatAction[] = ['aucune', 'cheminee_allumer', 'cheminee_eteindre', 'train_marche', 'train_arret', 'me_guider', 'temps_restant', 'venir', 'dormir', 'musique_lire', 'musique_pause', 'meteo_neige', 'meteo_soleil', 'meteo_pluie', 'meteo_fonte'];
 export type Line = { de: 'chat' | 'joueur'; texte: string };
 export type Thought = { text: string; action: CatAction };
 /** délai avant de redemander à l'IA, selon ce qui l'a empêchée de répondre */

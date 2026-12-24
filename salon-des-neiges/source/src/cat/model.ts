@@ -5,7 +5,7 @@ import type { Pieces } from '../core/pack.ts';
 import { makeProbe, probeAt, probeMat } from '../world/shading.ts';
 import { Kit } from '../tree/kit.ts';
 
-export type CatPose = 'stand' | 'walk' | 'sit' | 'sleep' | 'groom' | 'eat' | 'litter' | 'stretch';
+export type CatPose = 'stand' | 'walk' | 'sit' | 'sleep' | 'groom' | 'eat' | 'litter' | 'stretch' | 'lie' | 'play';
 const S = 1.22; // taille : un peu plus grand que nature, pour se voir de loin
 /* ----------------------------------------------------------------- visage */
 type Eyes = 'open' | 'closed' | 'happy';
@@ -65,6 +65,8 @@ const POSES: Record<CatPose, Rig> = {
   sit: { ...BASE, y: 0.09, z: 0.03, hips: -0.66, spine: -0.08, chest: 0.12, fz: -0.045, bz: 0.115, bend: 1, spread: 0.022, tail: [0.56, 0, 0, 0, 0], wrap: 0.5 },
   groom: { ...BASE, y: 0.09, z: 0.03, hips: -0.66, spine: -0.03, chest: 0.24, head: 0.55, yaw: 0.35, roll: 0.15, fz: -0.045, bz: 0.115, bend: 1, spread: 0.022, tail: [0.56, 0, 0, 0, 0], wrap: 0.5 },
   sleep: { ...BASE, y: 0.066, z: 0.04, hips: -0.04, spine: 0.02, chest: 0.06, curl: 0.95, head: 0.42, yaw: 0.35, roll: 0.5, tuck: 0.075, fz: -0.02, fy: 0.004, bz: 0.08, by: 0.004, bend: 1, spread: 0.01, tail: [-0.16, -0.05, 0, 0, 0], wrap: -0.85 },
+  lie: { ...BASE, y: 0.07, z: 0.02, hips: -0.05, spine: -0.02, chest: 0.05, curl: 0.12, head: 0.12, yaw: 0.15, fz: 0.05, fy: 0.002, bz: 0.085, by: 0.002, bend: 1, spread: 0.012, tail: [-0.1, -0.05, 0, 0, 0], wrap: 0.6 },
+  play: { ...BASE, y: 0.17, hips: 0.2, spine: 0.1, chest: 0.1, head: 0.5, fz: 0.02, tail: [1.05, 0.4, 0.2, 0, -0.3] },
   eat: { ...BASE, y: 0.165, hips: 0.2, spine: 0.16, chest: 0.42, head: 0.92, fz: 0.035, tail: [0.1, 0.15, 0.1, 0, -0.2] },
   litter: { ...BASE, y: 0.13, hips: -0.42, spine: 0.05, chest: 0.15, head: -0.05, fz: -0.02, bz: 0.03, bend: -0.4, spread: 0.012, tail: [1.2, 0.2, 0.1, 0, 0] },
   stretch: { ...BASE, y: 0.2, hips: 0.42, spine: 0.12, chest: -0.15, head: -0.25, fz: 0.115, tail: [1.0, 0.3, 0.2, 0.2, 0.1] },
@@ -167,6 +169,7 @@ export class CatModel {
       const u = (t * 0.32) % 1, wipe = u > 0.55 ? Math.sin(((u - 0.55) / 0.45) * Math.PI) : 0;
       paw[0].y = 0.175 + Math.sin(t * 6.5) * 0.008 * (1 - wipe) + wipe * 0.06; paw[0].z = 0.16 + Math.sin(t * 6.5) * 0.008 - wipe * 0.02;
     }
+    if (this.pose === 'play') { const u = Math.max(0, Math.sin(t * 6)); paw[Math.floor((t * 6) / (Math.PI * 4)) % 2].y += u * 0.07; paw[Math.floor((t * 6) / (Math.PI * 4)) % 2].z += u * 0.06; }
     if (this.pose === 'litter') { const u = (t * 0.45) % 3; if (u > 2) { paw[0].z += Math.sin(t * 13) * 0.03; paw[0].y += Math.max(0, Math.cos(t * 13)) * 0.025; } }
     // tronc
     B[0].position.set(0, r.y + bob + (asleep ? breath * 0.0012 : 0), BONES[0][2][2] + r.z);
@@ -200,7 +203,7 @@ export class CatModel {
     // yeux et bouche
     this.blink -= dt; if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3.5;
     this.happy = Math.max(0, this.happy - dt); this.talking = Math.max(0, this.talking - dt);
-    this.face(asleep ? 'closed' : this.happy > 0 || this.pose === 'groom' ? 'happy' : this.blink < 0 ? 'closed' : 'open');
+    this.face(asleep ? 'closed' : this.happy > 0 || this.pose === 'groom' || (this.pose === 'lie' && Math.sin(t * 0.35) > 0.1) ? 'happy' : this.blink < 0 ? 'closed' : 'open');
     const open = this.talking > 0 && Math.sin(t * 17) > -0.1;
     if (open !== this.open || !this.mouth.userData.uv) { this.open = open; cell(this.mouth, open ? 0.5 : 0, 0.5, 0.5, 0.5); }
     probeAt({ x: this.root.position.x, y: 0.3, z: this.root.position.z }, this.probe);

@@ -13,7 +13,7 @@ import { Physics } from './core/physics.ts';
 import { Proximity, type Key, type PanelView } from './core/proximity.ts';
 import { Sound, type Floor } from './core/audio.ts';
 import { BAY, byId, distanceTo, FIREPLACE, isOut, PIANO, PLAQUE, SALON, SAND, SOFA, START, STATION, TABLE, TERRACE, TREE } from './world/layout.ts';
-import { KINDS, Weather, WEATHER_NAMES } from './core/weather.ts';
+import { KINDS, Weather, WEATHER_NAMES, type Kind } from './core/weather.ts';
 import { SlidingDoor } from './world/door.ts';
 import { setDoor } from './cat/nav.ts';
 import { LIGHTS } from './world/lighting-data.ts';
@@ -143,6 +143,9 @@ export class Salon {
     const cat = this.cat = new Cat(pieces);
     cat.brain.food = this.store.data.cat.food; cat.brain.water = this.store.data.cat.water; cat.things.fill(cat.brain.food, cat.brain.water);
     cat.brain.onEat = () => this.keep({ food: cat.brain.food, water: cat.brain.water });
+    const heard = (far: number) => Math.hypot(cat.brain.x - this.physics.pos.x, cat.brain.z - this.physics.pos.z) < far;
+    cat.brain.onHit = () => { if (heard(5)) this.sound.bauble(); };
+    cat.brain.onEvent = (e) => { if ((e === 'meow' || e === 'beg') && heard(6) && !this.bubble.open) { cat.model.talking = 0.7; this.sound.meow(true); } };
     cat.onPurr = () => this.sound.purr();
     cat.onLap = (eat) => { if (Math.hypot(cat.brain.x - this.physics.pos.x, cat.brain.z - this.physics.pos.z) < 3.5) { if (eat) this.sound.crunch(); else this.sound.lick(); } };
     this.kitchen = new Kitchen({
@@ -580,6 +583,9 @@ export class Salon {
     else if (r.action === 'me_guider') { free(); b.guide(r.place ?? 'sapin'); }
     else if (r.action === 'venir') b.come();
     else if (r.action === 'dormir') { free(); b.sleep(); }
+    else if (r.action === 'musique_pause') this.jukebox.pause();
+    else if (r.action === 'musique_lire') { if (this.jukebox.tracks.length) void this.jukebox.play(); else this.ui.toast('Ajoutez une musique avec la note', 'note'); }
+    else if (r.action.startsWith('meteo_')) this.store.set({ weather: r.action.slice(6) as Kind });
   }
 
   private treePanel(): PanelView {
@@ -657,6 +663,7 @@ export class Salon {
     const got = this.kitchen.label();
     this.ui.hand(got, () => this.kitchen.drink(), () => this.kitchen.tidy());
     this.cat.brain.attention = this.bubble.open; this.cat.brain.listening = this.bubble.typing;
+    this.cat.brain.fire = this.fire.on;
     this.cat.update(dt, p);
     // horloge : seule la date compte, jamais un minuteur
     const s = split(now, this.target), over = now >= this.target;

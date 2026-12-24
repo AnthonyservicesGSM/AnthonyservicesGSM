@@ -202,8 +202,27 @@ test('chat : tous ses coins sont accessibles, jamais à travers un meuble', () =
       assert.ok(Math.hypot(cat.x - x, cat.z - z) < 0.06, 'il ne se téléporte pas');
       if (!special.some((s) => Math.hypot(cat.x - s.x, cat.z - s.z) < 0.8)) assert.ok(free(cat.x, cat.z, 0.12), `dans un meuble en ${cat.x.toFixed(2)}, ${cat.z.toFixed(2)}`);
     }
-    for (const d of ['walk', 'rest', 'groom', 'sleep', 'eat', 'drink', 'litter']) assert.ok(did.has(d), `jour ${run} : ${d}`);
+    for (const d of ['walk', 'groom', 'sleep', 'eat', 'drink', 'litter', 'play', 'watch', 'warm']) assert.ok(did.has(d), `jour ${run} : ${d}`);
   }
+});
+test('chat : envies variées, jamais deux fois la même action de suite, la boule reste au salon', () => {
+  const all = new Set<string>();
+  for (let run = 1; run <= 4; run++) {
+    const cat = new Brain(dice(run * 53)), you = { x: 0.6, z: 2.6 }, acts: string[] = []; let was = '', idle = 0;
+    for (let t = 0; t < 2400; t += 1 / 30) {
+      if (Math.floor(t) % 200 === 0) { cat.food = cat.water = 1; you.x = you.x > 0 ? -0.9 : 3.4; }
+      const x = cat.x, z = cat.z, h = cat.heading; cat.update(1 / 30, you);
+      const o = (cat as unknown as { task: object & { doing: string } }).task;
+      if (cat.doing !== was && cat.doing !== 'walk') { if (acts.at(-1) !== cat.doing || cat.doing === 'play') { if (cat.doing !== acts.at(-1)) acts.push(cat.doing); } }
+      if (cat.doing !== 'walk' && o.doing !== 'play' && o.doing !== 'follow' && was === 'walk' && acts.length > 2) assert.notEqual(acts.at(-1), acts.at(-2));
+      was = cat.doing; idle = cat.x === x && cat.z === z && cat.heading === h ? idle + 1 / 30 : 0;
+      assert.ok(idle < 75, `immobile ${idle} s (${cat.doing})`);
+      assert.ok(cat.ball.x > -6 && cat.ball.x < 5.75 && cat.ball.z > -4.8 && cat.ball.z < 5);
+    }
+    for (const a of acts) all.add(a);
+    assert.ok(new Set(acts).size >= 8, `variété : ${[...new Set(acts)]}`);
+  }
+  for (const d of ['sleep', 'stretch', 'groom', 'play', 'watch', 'follow', 'meow', 'warm']) assert.ok(all.has(d), d);
 });
 test('chat : il sort par la porte ouverte, revient, et n’est jamais bloqué dehors', () => {
   const you = { x: -1, z: 2.5 };
@@ -246,7 +265,7 @@ test('chat : il obéit, et mange ce qu’on lui verse', () => {
 });
 test('chat : phrases, demandes et souvenirs sans internet', () => {
   const c: Context = { player: 'Awa', cat: 'Flocon', memories: ['J’aime la neige'], left: '3 jours', over: false, food: 1, fire: true, train: true };
-  for (const [say, action] of [['Éteins la cheminée stp', 'cheminee_eteindre'], ['allume le feu', 'cheminee_allumer'], ['Arrête le train', 'train_arret'], ['lance le train !', 'train_marche'], ['il reste combien de temps ?', 'temps_restant'], ['viens', 'venir'], ['va dormir', 'dormir'], ['Où est le sapin ?', 'me_guider'], ['Bonjour', 'aucune'], ['zxqj', 'aucune'], ['', 'aucune']]) {
+  for (const [say, action] of [['Éteins la cheminée stp', 'cheminee_eteindre'], ['allume le feu', 'cheminee_allumer'], ['Arrête le train', 'train_arret'], ['lance le train !', 'train_marche'], ['il reste combien de temps ?', 'temps_restant'], ['viens', 'venir'], ['va dormir', 'dormir'], ['Où est le sapin ?', 'me_guider'], ['mets de la musique', 'musique_lire'], ['arrête la musique', 'musique_pause'], ['fais tomber la neige', 'meteo_neige'], ['je veux du soleil', 'meteo_soleil'], ['fais pleuvoir', 'meteo_pluie'], ['fais fondre la neige', 'meteo_fonte'], ['Bonjour', 'aucune'], ['zxqj', 'aucune'], ['', 'aucune']]) {
     const r = answer(say, c);
     assert.equal(r.action, action, say); assert.ok(r.text.length > 3);
   }
