@@ -43,6 +43,9 @@ export class Body {
   /** tient un objet dans la main gauche */
   holding = false;
   private grip = 0;
+  /** au piano : où poser les mains, dans le monde */
+  keys: { l: THREE.Vector3; r: THREE.Vector3 } | null = null;
+  private playing = 0;
 
   constructor(gltf: GLTF, gender: Gender) {
     this.gender = gender; this.height = HEIGHT[gender];
@@ -183,7 +186,9 @@ export class Body {
     this.swing(dt);
     // assis, les mains se posent sur les cuisses sans s'y enfoncer
     const seated = Math.max(this.legs.sit.getEffectiveWeight(), this.once.getEffectiveWeight() * THREE.MathUtils.smoothstep(this.once.time / this.once.getClip().duration, 0.4, 0.8));
-    if (seated > 0.02 && !act) for (const s of ['l', 'r'] as const) this.reach(s, this.spot(`hand_${s}`).add(new THREE.Vector3(0, 0.05, 0)), seated);
+    this.playing += ((this.keys ? 1 : 0) - this.playing) * k;
+    if (this.keys) for (const s of ['l', 'r'] as const) this.reach(s, this.keys[s].clone().add(this.dir(0, 0.045, -0.1)), this.playing);
+    else if (seated > 0.02 && !act) for (const s of ['l', 'r'] as const) this.reach(s, this.spot(`hand_${s}`).add(new THREE.Vector3(0, 0.05, 0)), seated);
     // en buvant, la main va jusqu'aux lèvres
     const sip = this.arms.drink.getEffectiveWeight();
     if (sip > 0.02) {

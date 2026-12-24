@@ -44,6 +44,12 @@ Elle est à droite du salon, derrière le cadre bleu. Carré ouvre ou utilise, C
 - Croquettes : prenez le paquet, puis versez-le dans la gamelle du chat.
 - On peut poser ses affaires sur l'îlot ou à côté du distributeur. Tout revient à sa place quand on recharge la page.
 
+## Le piano et vos musiques
+
+Approchez-vous du piano, puis Carré : 88 touches, au doigt, à la souris ou au clavier (la rangée Q S D F joue les blanches, celle du dessus les noires). « − » et « + » changent d'octave, « Pédale » laisse les notes résonner (Espace sur ordinateur), la croix pour se lever.
+
+Le bouton note, en haut, ouvre « Mes musiques ». « Ajouter des musiques » prend des fichiers audio de l'appareil. Ils restent dans le navigateur de cet appareil et ne sont jamais envoyés. Le site ne contient aucun morceau. Si la mémoire est pleine, le morceau se lit quand même, le temps de la visite.
+
 ## Voir le final sans attendre minuit
 
 Ajoutez `?test=1` à la fin de l'adresse :

@@ -12,7 +12,7 @@ import { Input } from './core/input.ts';
 import { Physics } from './core/physics.ts';
 import { Proximity, type Key, type PanelView } from './core/proximity.ts';
 import { Sound, type Floor } from './core/audio.ts';
-import { BAY, byId, distanceTo, isOut, PLAQUE, SALON, SAND, SOFA, START, STATION, TABLE, TERRACE, TREE } from './world/layout.ts';
+import { BAY, byId, distanceTo, isOut, PIANO, PLAQUE, SALON, SAND, SOFA, START, STATION, TABLE, TERRACE, TREE } from './world/layout.ts';
 import { KINDS, Weather, WEATHER_NAMES } from './core/weather.ts';
 import { SlidingDoor } from './world/door.ts';
 import { setDoor } from './cat/nav.ts';
@@ -38,19 +38,28 @@ import { catName, remember, type CatData } from './cat/memory.ts';
 import { Bubble, type Box } from './ui/bubble.ts';
 import { DEFAULT_LOOK, type Look } from './player/wardrobe.ts';
 import { FollowCamera, type Shot } from './player/camera.ts';
+import { Piano } from './music/piano.ts';
+import { PianoVoice } from './music/voice.ts';
+import { ears, Jukebox, speaker } from './music/jukebox.ts';
+import { PianoKeys } from './ui/keys.ts';
+import { musicPanel } from './ui/music-panel.ts';
 
 const NOTE = 'IA Google : rien de privé', NOTE_OFF = 'Sans IA : phrases prêtes';
 const WALK = 1.5, RUN = 3.3;
-const SEAT = { stand: { x: -2.64, z: 1.12 }, sit: { x: -2.38, z: 1.12 } };
+/** où l'on s'assoit : debout devant, passage étroit éventuel, assis, cap */
+type Seat = { id: 'sofa' | 'bench'; stand: { x: number; z: number }; mid?: { x: number; z: number }; sit: { x: number; z: number }; face: number };
+const SOFA_SEAT: Seat = { id: 'sofa', stand: { x: -2.64, z: 1.12 }, sit: { x: -2.38, z: 1.12 }, face: -Math.PI / 2 };
+const bench = (east: boolean): Seat => ({ id: 'bench', stand: { x: east ? -2.6 : -4.4, z: 3.85 }, mid: { x: PIANO.x, z: 4.16 }, sit: { x: PIANO.x, z: 4.06 }, face: 0 });
 const LEVELS: Record<Level, string> = { leger: 'Léger', moyen: 'Moyen', ultra: 'Ultra' };
 const SHOTS = {
   intro: { pos: [4.6, 2.0, 3.9], look: [-2.9, 1.55, -1.2], drift: [-0.12, 0, -0.03] },
   table: { pos: [-2.2, 1.55, 2.5], look: [-3.4, 0.4, 1.15] },
   clock: { pos: [-2.4, 2.3, 1.0], look: [-5.5, 2.55, 1.0] },
   tree: { pos: [0.9, 1.75, 1.5], look: [-3.3, 2.25, -2.6], drift: [-0.05, 0.02, -0.05] },
+  piano: { pos: [-2.5, 1.7, 2.75], look: [-3.62, 0.86, 4.5] },
   bay: { pos: [0.6, 1.7, 2.9], look: [-0.5, 2.95, -5], drift: [0, 0.008, -0.05] },
 } satisfies Record<string, Shot>;
-type Mode = 'free' | 'to-seat' | 'sitting' | 'seated' | 'standing';
+type Mode = 'free' | 'to-seat' | 'sitting' | 'seated' | 'standing' | 'leaving';
 
 export class Salon {
   onProgress: (p: number) => void = () => {};
@@ -70,6 +79,11 @@ export class Salon {
   private near = new Proximity();
   readonly weather = new Weather();
   private door!: SlidingDoor;
+  private seat: Seat = SOFA_SEAT; private slip = false;
+  readonly piano = new Piano();
+  readonly keys = new PianoKeys();
+  readonly jukebox = new Jukebox(() => this.sound.engine);
+  private voice: PianoVoice | null = null;
   private outside!: Outside; private fire!: Fire; private count!: Countdown;
   cat!: Cat;
   kitchen!: Kitchen;
@@ -136,7 +150,7 @@ export class Salon {
       stand: (x, z, face) => { this.goal = { x, z, face, t: 1.6 }; },
     });
     const extra = decor();
-    scene.add(this.door.group, house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
+    scene.add(this.door.group, this.piano.group, house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
     this.lights(q.shadow);
     const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...cat.things.statics, ...this.count.group.children as THREE.Mesh[]];
     this.door.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
@@ -310,15 +324,37 @@ export class Salon {
     i.onStart = () => this.openSettings();
     i.onGesture = () => this.sound.unlock();
     this.ui.onClose = () => { this.near.dismiss(); this.closeMenu(); };
+    document.querySelector('#btn-music')!.addEventListener('click', () => this.music());
+    this.jukebox.onTrouble = (t) => this.ui.toast(t, 'warn');
+    const k = this.keys;
+    k.onDown = (n) => { this.piano.down(n); this.strike()?.down(n); };
+    k.onUp = (n) => { this.piano.up(n); this.voice?.up(n); };
+    k.onPedal = (on) => this.voice?.setPedal(on);
+    k.onMove = (a, b) => setTimeout(() => this.strike()?.warm(a, b), 30);
+    k.onLeave = () => this.stand(); k.onMusic = () => this.music();
     document.querySelector('#btn-settings')!.addEventListener('click', () => this.openSettings());
     document.querySelector('#btn-sound')!.addEventListener('click', () => this.store.set(this.store.data.volume === 0 ? { volume: 0.7, muted: false } : { muted: !this.store.data.muted }));
     document.querySelector('#mini')!.addEventListener('click', () => this.store.set({ mini: !this.store.data.mini }));
     document.addEventListener('visibilitychange', () => {
+      this.jukebox.hidden(document.hidden);
       this.sound.pause(document.hidden);
       if (document.hidden) this.stop(); else if (this.started) this.resume();
     });
     const cv = this.renderer.domElement;
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.stop(); this.ui.fail('L’affichage 3D s’est interrompu. Rechargez pour revenir au salon.'); });
+  }
+  /** « Mes musiques », depuis le bouton ou le piano */
+  private music() {
+    this.sound.unlock();
+    if (this.ui.shown === '!music') { this.ui.dismiss(); return; }
+    this.closeMenu();
+    musicPanel(this.ui, this.jukebox, () => this.store.data.mix.music, (v) => this.store.set({ mix: { ...this.store.data.mix, music: v } }), () => this.closeMenu());
+  }
+  /** la voix du piano, placée là où il est */
+  private strike() {
+    const e = this.sound.engine;
+    if (!this.voice && e) { const p = speaker(e.ctx, { x: PIANO.x, y: 1, z: PIANO.z }); p.connect(e.music); this.voice = new PianoVoice(e.ctx, p); }
+    return this.voice;
   }
   private openSettings() { if (this.ui.shown === '!settings') this.ui.dismiss(); else { this.closeMenu(); this.ui.settings(this.menu); } }
   private closeMenu() { this.ui.hide(); this.close = false; this.fit(false); }
@@ -337,7 +373,7 @@ export class Salon {
       const p = this.physics.pos, seated = this.mode !== 'free', half = Math.tan((this.camera.camera.fov * Math.PI) / 360);
       const need = Math.max((2.15 * innerHeight) / (2 * half * free.h), (1.0 * innerHeight) / (2 * half * free.w)), eye = new THREE.Vector3(p.x, 1, p.z);
       // on part du côté où se trouve déjà la caméra, sinon du plus dégagé
-      const best = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI].map((o) => { const a = seated ? -Math.PI / 2 : this.camera.yaw + o; return { a, d: Math.min(need, this.physics.sight(eye, new THREE.Vector3(Math.sin(a), 0.08, Math.cos(a)), need) - 0.08) - Math.abs(o) * 0.12, }; }).sort((a, b) => b.d - a.d)[0];
+      const best = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, Math.PI].map((o) => { const a = seated ? this.seat.face : this.camera.yaw + o; return { a, d: Math.min(need, this.physics.sight(eye, new THREE.Vector3(Math.sin(a), 0.08, Math.cos(a)), need) - 0.08) - Math.abs(o) * 0.12, }; }).sort((a, b) => b.d - a.d)[0];
       const d = Math.max(1.1, seated ? Math.min(need, 1.9) : best.d);
       this.mirror = { pos: [p.x + Math.sin(best.a) * d, 1.08, p.z + Math.cos(best.a) * d], look: [p.x, 0.88, p.z] };
     });
@@ -399,6 +435,7 @@ export class Salon {
       key: `fire-${this.close}-${this.over}-${this.fire.on}`, icon: 'fire', tip: this.over ? 'Bonne année !' : `Rendez-vous le ${new Date(this.target).toLocaleString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ')}`,
       actions: [{ key: 'square', label: this.fire.on ? 'Attiser le feu' : 'Rallumer le feu', short: this.fire.on ? 'Attiser' : 'Allumer', run: () => { this.fire.stir(); this.sound.paper(); } }, { key: 'triangle', label: this.close ? 'Reculer' : 'Voir de près', short: this.close ? 'Reculer' : 'Zoom', run: () => { this.close = !this.close; } }],
     }) });
+    n.add({ id: 'piano', name: 'Piano', distance: (x, z) => Math.min(foot('piano')(x, z), foot('bench')(x, z) + 0.25), target: at(PIANO.x, PIANO.z), panel: () => ({ key: 'piano', icon: 'note', tip: 'Le piano vous attend : 88 touches', actions: [{ key: 'square', label: 'Jouer du piano', short: 'Jouer', run: () => { if (this.kitchen.state.hand || this.wishes.carried) { this.ui.toast('Posez d’abord ce que vous tenez', 'warn'); return; } this.sit(bench(this.physics.pos.x > PIANO.x)); } }, { key: 'triangle', label: 'Mes musiques', short: 'Musiques', run: () => this.music() }] }) });
     n.add({ id: 'plaque', name: 'Plaque', distance: (x, z) => Math.hypot(x - PLAQUE.x, Math.max(0, PLAQUE.z - z - 0.05)), target: at(PLAQUE.x, PLAQUE.z), panel: () => ({ key: 'plaque', icon: 'insta', tip: 'Teddy sur Instagram : @_teddy_flex', actions: [{ key: 'square', label: 'Ouvrir Instagram', short: 'Ouvrir', run: () => { window.open(INSTAGRAM, '_blank', 'noopener,noreferrer'); } }] }) });
     for (const i of this.kitchen.interactables()) n.add(i);
     n.add({ id: 'cat', name: 'Chat', open: 1.5, close: 2, bonus: 0.7, distance: (x, z) => Math.hypot(this.cat.brain.x - x, this.cat.brain.z - z), target: () => this.cat.brain, panel: () => ({ key: 'cat', icon: 'info', tip: '', actions: [] }) });
@@ -560,14 +597,16 @@ export class Salon {
   private startReplay() { this.replay = this.clock.now(); this.cinema = 'off'; this.lastT = -1; this.near.dismiss(); this.ui.hide(); }
   private get over() { return this.clock.now() >= this.target; }
 
-  private sit() {
+  private sit(seat: Seat = SOFA_SEAT) {
     this.near.dismiss(); this.ui.hide();
+    this.seat = seat; this.slip = false;
     this.mode = 'to-seat'; this.timer = 0;
   }
   private stand() {
     if (this.mode !== 'seated') return;
-    this.ui.hide();
-    this.mode = 'standing'; this.timer = this.player.standUp();
+    this.ui.hide(); this.keys.hide(); this.input.piano = false;
+    if (this.player.body) this.player.body.keys = null;
+    this.mode = 'standing'; this.timer = this.length = this.player.standUp();
   }
 
   /* -------------------------------------------------------------- boucle */
@@ -643,7 +682,7 @@ export class Salon {
     shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar((0.4 + 0.6 * fin.room) * (1 - shared.uGrey.value * 0.14 + shared.uSun.value * 0.12)).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
-    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
+    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.keys.open ? SHOTS.piano : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
     this.camera.setShot(shot);
     this.showStore(shot !== null && shot === this.kitchen.view);
     document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
@@ -654,6 +693,8 @@ export class Salon {
     const cam = this.camera.camera.position, r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.camera.quaternion);
     const hear = (x: number, z: number, range: number) => { const d = Math.hypot(x - cam.x, z - cam.z); return { near: Math.max(0, 1 - d / range) ** 1.5, pan: d < 0.1 ? 0 : (((x - cam.x) * r.x + (z - cam.z) * r.z) / d) * 0.7 }; };
     const loco = this.train.positions()[0];
+    const e = this.sound.engine;
+    if (e) { ears(e.ctx, cam, this.camera.camera.getWorldDirection(new THREE.Vector3())); this.jukebox.update(isOut(cam.z), this.door.open, fin.running); }
     this.sound.ambience(dt, { ...hear(-5.5, 1, 9), level: this.fire.level }, { ...hear(loco.x, loco.z, 8), speed: this.train.speed / 0.62 });
   }
 
@@ -708,22 +749,32 @@ export class Salon {
     }
     if (this.chat && this.mode === 'free') pl.turn(Math.atan2(this.cat.brain.x - p.x, this.cat.brain.z - p.z), dt, 6);
     if (this.mirror && this.mode === 'free') { pl.heading += dt * 0.6; pl.root.rotation.y = pl.heading; }
-    if (this.mode === 'to-seat') {
-      const dx = SEAT.stand.x - p.x, dz = SEAT.stand.z - p.z, d = Math.hypot(dx, dz);
+    const seat = this.seat, facing = () => Math.abs(Math.sin((pl.heading - seat.face) / 2)) < 0.04;
+    // passage étroit entre le banc et le piano : quelques pas de côté
+    const sidle = (to: { x: number; z: number }) => { const dx = to.x - p.x, dz = to.z - p.z, d = Math.hypot(dx, dz), st = Math.min(d, 0.95 * dt); if (d < 0.02) return true; this.physics.teleport(p.x + (dx / d) * st, p.z + (dz / d) * st); pl.turn(Math.atan2(dx, dz), dt); pose = 'walk'; speed = 0.95; return false; };
+    if (this.mode === 'to-seat' && this.slip) {
+      if (sidle(seat.mid!)) { pl.turn(seat.face, dt, 9); if (facing()) { this.mode = 'sitting'; this.timer = this.length = pl.sitDown(); } }
+    } else if (this.mode === 'to-seat') {
+      const dx = seat.stand.x - p.x, dz = seat.stand.z - p.z, d = Math.hypot(dx, dz);
       if (d > 0.05 && this.timer > -3) { const st = Math.min(d, 1.2 * dt); this.physics.move((dx / d) * st, (dz / d) * st); pl.turn(Math.atan2(dx, dz), dt); pose = 'walk'; speed = 1.2; }
+      else if (seat.mid) this.slip = true;
       else {
-        pl.turn(-Math.PI / 2, dt, 9);
-        if (Math.abs(Math.sin((pl.heading + Math.PI / 2) / 2)) < 0.04) { this.mode = 'sitting'; this.timer = this.length = pl.sitDown(); this.camera.face(Math.PI / 2, 0.16); }
+        pl.turn(seat.face, dt, 9);
+        if (facing()) { this.mode = 'sitting'; this.timer = this.length = pl.sitDown(); this.camera.face(Math.PI / 2, 0.16); }
       }
     }
     if (this.mode === 'sitting' || this.mode === 'standing') {
       const k = Math.min(1, Math.max(0, 1 - this.timer / this.length)), u = this.mode === 'sitting' ? k : 1 - k;
-      this.physics.teleport(SEAT.stand.x + (SEAT.sit.x - SEAT.stand.x) * u, SEAT.stand.z);
-      pl.turn(-Math.PI / 2, dt);
+      const from = seat.mid ?? seat.stand;
+      this.physics.teleport(from.x + (seat.sit.x - from.x) * u, from.z + (seat.sit.z - from.z) * u);
+      pl.turn(seat.face, dt);
       pose = this.mode === 'sitting' ? 'sit' : 'idle';
-      if (this.timer <= 0) { if (this.mode === 'sitting') this.mode = 'seated'; else { this.mode = 'free'; this.near.dismiss(); } }
+      if (this.timer <= 0) { if (this.mode === 'sitting') { this.mode = 'seated'; if (seat.id === 'bench') { this.keys.show(); this.input.piano = true; if (pl.body) pl.body.keys = { l: new THREE.Vector3(), r: new THREE.Vector3() }; } } else if (seat.mid) this.mode = 'leaving'; else { this.mode = 'free'; this.near.dismiss(); } }
     }
+    if (this.mode === 'leaving' && sidle(seat.stand)) { this.mode = 'free'; this.near.dismiss(); }
+    const hands = pl.body?.keys; if (hands) { this.piano.hand('l', hands.l); this.piano.hand('r', hands.r); }
     if (this.mode === 'seated') pose = 'sit';
+    this.piano.update(dt);
     pl.setPose(pose, speed);
     pl.root.position.set(p.x, p.y, p.z);
     pl.update(dt);
@@ -760,6 +811,7 @@ export class Salon {
     this.reading = holding ? null : nearest(this.wishes.hung.map((w) => ({ slot: w.slot, w })), 1.15)?.w ?? null;
     this.tree.mark(this.near.current?.id === 'tree' && !this.ui.busy ? this.slot : null, t);
 
+    if (this.keys.open) { this.camera.pan({ x: 0, y: -this.keys.height * 0.42 }); if (!this.ui.busy) this.ui.hide(); this.hideCat(); return; }
     if (this.mode === 'seated') { if (!this.ui.busy) this.ui.show(this.seatPanel()); this.hideCat(); return; }
     if (this.mode !== 'free') { this.hideCat(); return; }
     // on lui écrit : la bulle reste ouverte, quoi qu'il se passe autour

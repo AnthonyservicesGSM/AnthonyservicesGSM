@@ -11,6 +11,8 @@ export class Input {
   sensitivity = 1;
   /** faux tant qu'un champ de texte ou l'écran d'accueil est actif */
   enabled = false;
+  /** au piano : les lettres sont des notes */
+  piano = false;
   onKey: (k: Key) => void = () => {};
   onLook: (dx: number, dy: number) => void = () => {};
   onMode: (touch: boolean) => void = () => {};
@@ -32,7 +34,7 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (typing(e)) { if (e.code === 'Escape' && this.enabled) { (e.target as HTMLElement).blur(); this.onKey('circle'); } return; }
       // Cmd+C, Ctrl+R… : raccourcis du navigateur (sur Mac, le relâchement de la lettre n'est jamais signalé)
-      if (!this.enabled || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!this.enabled || this.piano || e.metaKey || e.ctrlKey || e.altKey) return;
       this.setMode(false);
       const k = CODES[e.code], onButton = (e.target as HTMLElement)?.closest?.('button, a, label');
       // Entrée, Espace et Tab gardent leur rôle normal dans un panneau
