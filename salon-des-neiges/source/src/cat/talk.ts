@@ -11,7 +11,8 @@ const PLACES: [RegExp, Place][] = [
   [/gamelle|croquette/, 'gamelle'], [/cuisine|chocolat|frigo|manger|boire/, 'cuisine'], [/train/, 'train'], [/chemine|feu\b|foyer|horloge|compte a rebours/, 'cheminee'], [/canape|sofa|asseoir/, 'canape'], [/table|carte|ecrire/, 'table'],
   [/baie|vitre|fenetre|neige|foret|dehors/, 'baie'], [/porte|plaque|teddy|instagram|contact/, 'porte'], [/sapin|voeu|arbre/, 'sapin'],
 ];
-export const placeIn = (s: string): Place => PLACES.find(([r]) => r.test(plain(s)))?.[1] ?? 'sapin';
+export const placeNamed = (s: string): Place | null => PLACES.find(([r]) => r.test(plain(s)))?.[1] ?? null;
+export const placeIn = (s: string): Place => placeNamed(s) ?? 'sapin';
 const PLACE_NAMES: Record<Place, string> = { sapin: 'le sapin', train: 'le train', cheminee: 'la cheminée', canape: 'le canapé', table: 'la table des vœux', baie: 'la grande baie', cuisine: 'la cuisine', porte: 'la plaque de Teddy, près de la porte', gamelle: 'ma gamelle' };
 
 /** Ce qu'une phrase apprend au chat, dit de son point de vue. */
