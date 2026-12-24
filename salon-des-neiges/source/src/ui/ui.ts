@@ -31,6 +31,8 @@ export type MenuActions = {
   clearAll: () => Promise<void>;
   level: () => string;
   persistent: () => boolean;
+  /** efface ce que le chat a retenu */
+  forget: () => void;
   /** la caméra passe devant l'avatar pendant l'essayage */
   fitting: (on: boolean) => void;
 };
@@ -163,7 +165,10 @@ export class UI {
     this.lights();
     this.fit();
   }
-  private lights() { for (const k of Object.keys(this.pads) as Key[]) this.pads[k].classList.toggle('live', this.actions.some((a) => a.key === k)); }
+  /** touches utiles sans panneau : la bulle du chat */
+  private extra: Key[] = [];
+  hint(keys: Key[]) { if (keys.join() !== this.extra.join()) { this.extra = keys; this.lights(); } }
+  private lights() { for (const k of Object.keys(this.pads) as Key[]) this.pads[k].classList.toggle('live', this.actions.some((a) => a.key === k) || (this.panel.hidden && this.extra.includes(k))); }
   /** Jamais plus de 35 % de l'écran. */
   private fit() {
     if (this.panel.hidden) return;
@@ -260,6 +265,8 @@ export class UI {
       body.push(el('p', { class: 'muted' }, m.persistent() ? 'Vos vœux et réglages restent sur cet appareil. Exportez-les pour les garder ailleurs.' : 'Ce navigateur refuse d’enregistrer (navigation privée ?). Exportez vos vœux avant de partir.'),
         el('div', { class: 'row' }, el('button', { type: 'button', click: m.exportData }, 'Exporter'), el('button', { type: 'button', click: () => file.click() }, 'Importer'),
           el('button', { type: 'button', click: () => this.confirm('Tout effacer ?', 'Votre prénom, vos réglages et tous vos vœux seront supprimés de cet appareil.', 'Tout effacer', () => void m.clearAll()) }, 'Tout effacer')), file);
+      if (s.cat.name) body.push(el('p', { class: 'muted' }, s.cat.memories.length ? `${s.cat.name} se souvient de ceci :` : `${s.cat.name} n’a encore rien retenu. Écrivez-lui « souviens-toi que… ».`),
+        ...(s.cat.memories.length ? [el('ul', { class: 'list' }, ...s.cat.memories.map((m) => el('li', {}, m))), el('div', { class: 'row' }, el('button', { type: 'button', click: () => { m.forget(); this.settings(m, 'memoire'); } }, 'Effacer ses souvenirs'))] : []));
     }
     this.render('!settings', 'Réglages', body, [], () => this.onClose());
   }

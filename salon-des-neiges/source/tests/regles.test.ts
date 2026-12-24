@@ -11,6 +11,10 @@ import { DEFAULT_LOOK, GENDERS, HIDE_ORDER, SKINS, SLOTS_OF, sanitizeLook, textu
 import { distanceTo, FOOTPRINTS, TREE } from '../src/world/layout.ts';
 import { FAMILIES, shownOn, slots } from '../src/tree/tree.ts';
 import { checkPlan } from '../tools/plan-check.ts';
+import { Brain, GUIDE, HOME, SPOTS } from '../src/cat/brain.ts';
+import { free, path } from '../src/cat/nav.ts';
+import { answer, learn, placeIn, type Context } from '../src/cat/talk.ts';
+import { remember, sanitizeCat } from '../src/cat/memory.ts';
 
 const T = parseTarget(DEFAULT_TARGET);
 
@@ -143,7 +147,7 @@ test('sapin : chaque emplacement de carte est accessible, décorations du 1er au
 });
 test('fichiers : le décor est complet, sans rien de l’ancien style', () => {
   const at = (p: string) => existsSync(new URL(`../../media/${p}`, import.meta.url));
-  for (const f of ['house.glb', 'avatar/femme.glb', 'avatar/homme.glb', 'light.webp', 'basis/basis_transcoder.wasm']) assert.ok(at(f), f);
+  for (const f of ['house.glb', 'chat.bin', 'avatar/femme.glb', 'avatar/homme.glb', 'light.webp', 'basis/basis_transcoder.wasm']) assert.ok(at(f), f);
   for (const f of ['tex', 'env', 'anchors.json']) assert.ok(!at(f), `${f} devrait avoir disparu`);
 });
 
@@ -163,7 +167,7 @@ test('garde-robe : tous les choix ont leur fichier, et 3 options partout', () =>
 test('les données de la partie 1 passent à la version 2 sans perte', () => {
   const v1 = { version: 1, name: 'Awa', quality: 'moyen', volume: 0.3, muted: true, target: '2026-12-31T23:00:00', sensitivity: 1.5, mini: false, train: false };
   const now = sanitizeSettings(v1);
-  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, wide: true, look: undefined });
+  assert.deepEqual({ ...now, look: undefined }, { ...v1, version: 2, wide: true, look: undefined, cat: sanitizeCat(null) });
   assert.equal(now.look, null, 'le visiteur choisira son avatar');
   const wish = { id: 'a', text: 'La santé', color: 1, slot: 3, at: 5 };
   const old = readBackup(JSON.stringify({ app: 'salon-des-neiges', version: 1, exportedAt: '', settings: v1, wishes: [wish] }));
@@ -171,4 +175,57 @@ test('les données de la partie 1 passent à la version 2 sans perte', () => {
   assert.equal(old.settings.name, 'Awa');
   assert.equal(sanitizeLook({ gender: 'robot' }), null);
   assert.equal(sanitizeLook({ gender: 'homme', homme: { hair: 'crête' }, skin: 'bleu' })!.homme.hair, 'afro');
+});
+
+/* ------------------------------------------------------------------ chat */
+/** hasard reproductible */
+const dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+test('chat : tous ses coins sont accessibles, jamais à travers un meuble', () => {
+  for (const [k, s] of [...Object.entries(SPOTS), ...Object.entries(GUIDE)]) assert.ok(path(HOME, s), k);
+  const special = [SPOTS.sleep, SPOTS.litter];
+  for (let run = 1; run <= 4; run++) {
+    const cat = new Brain(dice(run * 77)), rnd = dice(run * 991), did = new Set<string>();
+    let px = 0, pz = 3.8, a = 0;
+    for (let t = 0; t < 1200; t += 1 / 30) {
+      a += (rnd() - 0.5) * 0.3;
+      const nx = px + Math.sin(a) * 0.05, nz = pz + Math.cos(a) * 0.05;
+      if (free(nx, nz, 0.3)) { px = nx; pz = nz; } else a += 1;
+      if (Math.floor(t) % 300 === 0) cat.food = cat.water = 1;
+      const x = cat.x, z = cat.z;
+      cat.update(1 / 30, { x: px, z: pz });
+      did.add(cat.doing);
+      assert.ok(Math.hypot(cat.x - x, cat.z - z) < 0.06, 'il ne se téléporte pas');
+      if (!special.some((s) => Math.hypot(cat.x - s.x, cat.z - s.z) < 0.8)) assert.ok(free(cat.x, cat.z, 0.12), `dans un meuble en ${cat.x.toFixed(2)}, ${cat.z.toFixed(2)}`);
+    }
+    for (const d of ['walk', 'rest', 'groom', 'sleep', 'eat', 'drink', 'litter']) assert.ok(did.has(d), `jour ${run} : ${d}`);
+  }
+});
+test('chat : il obéit, et mange ce qu’on lui verse', () => {
+  const cat = new Brain(dice(5)), you = { x: 1.5, z: 2.5 }, run = (s: number) => { for (let t = 0; t < s; t += 1 / 30) cat.update(1 / 30, you); };
+  run(0.1); assert.ok(cat.come()); run(5);
+  const d = Math.hypot(cat.x - you.x, cat.z - you.z);
+  assert.ok(d < 1.3 && d > 0.6, `il vient tout près (${d.toFixed(2)} m)`);
+  assert.ok(cat.sleep()); run(14);
+  assert.equal(cat.doing, 'sleep'); assert.ok(cat.asleep);
+  cat.wake(); cat.food = 1; assert.ok(cat.eat()); run(16);
+  assert.ok(cat.food < 0.95);
+  // un guide attend celui qui traîne
+  assert.ok(cat.guide('sapin')); run(20);
+  assert.ok(Math.hypot(cat.x - you.x, cat.z - you.z) < 6);
+});
+test('chat : phrases, demandes et souvenirs sans internet', () => {
+  const c: Context = { player: 'Awa', cat: 'Flocon', memories: ['J’aime la neige'], left: '3 jours', over: false, food: 1, fire: true, train: true };
+  for (const [say, action] of [['Éteins la cheminée stp', 'cheminee_eteindre'], ['allume le feu', 'cheminee_allumer'], ['Arrête le train', 'train_arret'], ['lance le train !', 'train_marche'], ['il reste combien de temps ?', 'temps_restant'], ['viens', 'venir'], ['va dormir', 'dormir'], ['Où est le sapin ?', 'me_guider'], ['Bonjour', 'aucune'], ['zxqj', 'aucune'], ['', 'aucune']]) {
+    const r = answer(say, c);
+    assert.equal(r.action, action, say); assert.ok(r.text.length > 3);
+  }
+  assert.equal(placeIn('emmène-moi à la cuisine'), 'cuisine'); assert.equal(answer('montre-moi le train', c).place, 'train');
+  assert.equal(learn('Souviens-toi que ma sœur s’appelle Rose').memory, 'ma sœur s’appelle Rose');
+  assert.equal(learn('J’adore le chocolat chaud.').memory, 'J’adore le chocolat chaud');
+  assert.equal(learn('Je t’appelle Minou').rename, 'Minou');
+  assert.deepEqual(learn('Comment tu t’appelles ?'), {}); assert.equal(learn('Oublie tout').forget, true);
+  let m: string[] = []; for (let i = 0; i < 15; i++) m = remember(m, `souvenir ${i}`);
+  assert.equal(m.length, 10); assert.equal(remember(m, 'SOUVENIR 14').length, 10);
+  const s = sanitizeCat({ name: 'x'.repeat(50), memories: [1, 'é'.repeat(400), ''], food: 9 });
+  assert.deepEqual([s.name.length, s.memories.length, s.memories[0].length, s.food], [20, 1, 120, 1]);
 });

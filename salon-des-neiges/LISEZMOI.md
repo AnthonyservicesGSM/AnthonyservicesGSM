@@ -21,6 +21,12 @@ Un salon de Noël en 3D, moderne, blanc et coloré, en style dessin animé : le 
 
 Approchez-vous d'un objet : son panneau s'ouvre tout seul. Il se ferme avec la croix, ou quand vous vous éloignez.
 
+## Le chat
+
+Un chat blanc vit dans le salon. À moins d'un mètre et demi, une bulle s'ouvre au-dessus de sa tête : donnez-lui un nom, écrivez-lui, ou caressez-le (Triangle). Il retient ce que vous lui confiez (« souviens-toi que… », « j'aime… »). La liste se lit et s'efface dans Réglages, Mémoire.
+
+Vous pouvez lui demander : « emmène-moi à la cuisine », « viens », « va dormir », « allume le feu », « éteins le feu », « arrête le train », « combien de temps il reste ? ». Ses gamelles sont dans la cuisine, au pied du mur de gauche en entrant : à vous de les remplir.
+
 ## Voir le final sans attendre minuit
 
 Ajoutez `?test=1` à la fin de l'adresse :
@@ -78,6 +84,7 @@ salon-des-neiges/
     src/main.ts            démarrage
     src/salon.ts           assemble tout, règles du salon et final
     src/world/             monde : plan, maison, feu, baie, compte à rebours, décor
+    src/cat/               chat : journée, chemins, mémoire, phrases, affaires
     src/player/            avatars, garde-robe, joueur et caméra
     src/tree/              sapin, train, feux d'artifice
     src/core/              horloge, vœux, mémoire, commandes, collisions, qualité, sons
@@ -90,9 +97,10 @@ salon-des-neiges/
 
 Pour déplacer un meuble, tout part de `src/world/layout.ts` : les collisions et les panneaux suivent. L'objet 3D et la lumière, eux, sont déjà calculés dans `media/`. Il faut les refaire avec `npm run assets:house` (environ 5 minutes ; ajoutez `-- --fast` pour un aperçu). Les meubles sont dessinés dans `tools/furniture.ts`, les couleurs aussi.
 
-## Pour les parties 2 et 3
+## Pour la suite
 
 - Nouvel objet utilisable : un appel à `near.add({ id, name, distance, target, panel })` dans `src/salon.ts`.
 - Vêtements et coiffures : la liste est dans `src/player/wardrobe.ts`, leur fabrication dans `tools/build-avatars.ts` (`npm run assets:avatars`, environ une minute).
 - Faire faire un geste à l'avatar : `this.player.gesture('pick' | 'put' | 'drink' | 'stroke')` dans `src/salon.ts`.
-- Emplacements déjà réservés dans `src/world/layout.ts` : panier et litière du chat, piano et banc.
+- Le chat est modelé dans `tools/build-cat.ts` (`npm run assets:cat`, deux secondes).
+- Emplacements déjà réservés dans `src/world/layout.ts` : piano et banc.

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { unpack, type Pieces } from './pack.ts';
 
 const BASE = new URL('media/', document.baseURI).href;
 /** Deux nouveaux essais si le réseau flanche. */
@@ -42,6 +43,8 @@ export class Assets {
     }
     return p;
   }
+  /** volumes compacts : chat et personnages */
+  pieces = (file: string, weight: number): Promise<Pieces> => this.track(weight, async () => { const r = await fetch(BASE + file); if (!r.ok) throw new Error(`${file} : ${r.status}`); return unpack(await r.arrayBuffer()); });
   image = (file: string, srgb = true): Promise<THREE.Texture> => this.track(1, async () => {
     const t = await new THREE.TextureLoader().loadAsync(BASE + file);
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;

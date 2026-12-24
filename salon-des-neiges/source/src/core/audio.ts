@@ -75,6 +75,22 @@ export class Sound {
     this.burst({ f: soft ? 170 : 260, type: 'lowpass', gain: (soft ? 0.16 : 0.22) * (run ? 1.3 : 1), dur: 0.09 });
     if (!soft) this.burst({ f: 1500, q: 1.4, gain: 0.025, dur: 0.03, at: 0.008 });
   }
+  /** voix du chat : une note qui monte puis retombe, plus ou moins longue */
+  meow(short = false) {
+    const c = this.ctx;
+    if (!c || c.state !== 'running') return;
+    const t = c.currentTime, d = short ? 0.24 : 0.5 + Math.random() * 0.12, f = 560 + Math.random() * 110, o = c.createOscillator(), v = c.createOscillator(), vg = c.createGain(), b = c.createBiquadFilter(), g = c.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f * 0.86, t); o.frequency.exponentialRampToValueAtTime(f * 1.34, t + d * 0.32); o.frequency.exponentialRampToValueAtTime(f * (short ? 1.2 : 0.8), t + d);
+    v.frequency.value = 7; vg.gain.value = 9; v.connect(vg).connect(o.frequency);
+    b.type = 'bandpass'; b.Q.value = 2.4; b.frequency.setValueAtTime(850, t); b.frequency.exponentialRampToValueAtTime(2100, t + d * 0.4); b.frequency.exponentialRampToValueAtTime(900, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.13, t + d * 0.18); g.gain.setValueAtTime(0.13, t + d * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(b).connect(g).connect(this.master); o.start(t); v.start(t); o.stop(t + d + 0.05); v.stop(t + d + 0.05);
+  }
+  purr() { for (let i = 0; i < 24; i++) this.burst({ f: 150, type: 'lowpass', gain: 0.055 * (0.55 + 0.45 * Math.sin((i / 24) * Math.PI)), dur: 0.036, at: i * 0.043 }); }
+  crunch() { this.burst({ f: 2300 + Math.random() * 900, q: 1.6, gain: 0.035, dur: 0.05 }); }
+  lick() { this.burst({ f: 1100, to: 700, q: 3, gain: 0.02, dur: 0.05 }); }
+  pour(water = false) { for (let i = 0; i < 22; i++) this.burst(water ? { f: 700 + Math.random() * 900, q: 6, gain: 0.035, dur: 0.07, at: i * 0.045 } : { f: 2600 + Math.random() * 2200, q: 2.5, gain: 0.05, dur: 0.03, at: i * 0.04 + Math.random() * 0.03 }); }
   click() { this.tone(720, 0.05, 0.09); }
   paper() { this.burst({ f: 3400, q: 0.7, gain: 0.07, dur: 0.16, to: 5200 }); }
   whistle() { for (const f of [932, 1175, 1397]) { this.tone(f, 0.035, 0.32, 0, 'triangle'); this.tone(f, 0.035, 0.6, 0.38, 'triangle'); } }
