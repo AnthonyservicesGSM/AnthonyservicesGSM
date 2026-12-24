@@ -82,7 +82,7 @@ export class UI {
     };
     vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit);
     window.addEventListener('resize', fit);
-    document.addEventListener('focusin', (e) => document.body.classList.toggle('typing', this.touch && (e.target as HTMLElement).tagName === 'TEXTAREA'));
+    document.addEventListener('focusin', (e) => document.body.classList.toggle('typing', this.touch && (e.target as HTMLElement).matches('textarea, #bubble input')));
     document.addEventListener('focusout', () => document.body.classList.remove('typing'));
   }
   private touch = false;

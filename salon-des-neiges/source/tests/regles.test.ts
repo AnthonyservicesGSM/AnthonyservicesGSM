@@ -15,7 +15,7 @@ import { Brain, GUIDE, HOME, SPOTS } from '../src/cat/brain.ts';
 import { free, path } from '../src/cat/nav.ts';
 import { answer, learn, placeIn, type Context } from '../src/cat/talk.ts';
 import { CatMind } from '../src/cat/ai.ts';
-import { remember, sanitizeCat } from '../src/cat/memory.ts';
+import { catName, remember, sanitizeCat } from '../src/cat/memory.ts';
 
 const T = parseTarget(DEFAULT_TARGET);
 
@@ -229,6 +229,9 @@ test('chat : phrases, demandes et souvenirs sans internet', () => {
   assert.deepEqual(learn('Comment tu t’appelles ?'), {}); assert.equal(learn('Oublie tout').forget, true);
   let m: string[] = []; for (let i = 0; i < 15; i++) m = remember(m, `souvenir ${i}`);
   assert.equal(m.length, 10); assert.equal(remember(m, 'SOUVENIR 14').length, 10);
+  // une question n'est jamais un nom : ni à la saisie, ni dans une ancienne sauvegarde
+  assert.equal(catName('tu aimerais avoir ?'), ''); assert.equal(catName('  Monsieur   Flocon '), 'Monsieur Flocon');
+  assert.equal(sanitizeCat({ name: 'tu aimerais avoir ?' }).name, '');
   const s = sanitizeCat({ name: 'x'.repeat(50), memories: [1, 'é'.repeat(400), ''], food: 9 });
   assert.deepEqual([s.name.length, s.memories.length, s.memories[0].length, s.food], [20, 1, 120, 1]);
 });
@@ -244,8 +247,16 @@ test('chat : l’IA répond, sinon null, et on ne l’appelle plus pendant sa pa
   assert.equal((sent.historique as unknown[]).length, 6);
   reply = { reponse: 'Mrrr', action: 'aucune', source: 'secours', raison: 'quota' };
   assert.equal(await m.think('salut', 'Flocon', []), null);
+  assert.deepEqual([m.failing, m.last?.http, m.last?.source, m.last?.raison], [true, 200, 'secours', 'quota']);
   const n = calls; assert.equal(m.awake, false); await m.think('salut', 'Flocon', []); assert.equal(calls, n);
+  // pendant la pause, le mode test garde la raison du dernier essai
+  assert.deepEqual([m.last?.called, m.last?.raison, m.last?.pause], [false, 'quota', 'pause, nouvel essai possible dans 120 s']);
   now = 130_000; reply = 'panne'; assert.equal(await m.think('salut', 'Flocon', []), null); assert.equal(m.awake, false);
+  assert.equal(m.last?.error, 'Error : réseau'); assert.equal(m.last?.raison, undefined);
+  reply = { reponse: 'Miaou', action: 'aucune', source: 'secours', raison: 'erreur_ia', detail: 'Google 403 PERMISSION_DENIED : non' };
+  await m.probe('salut', 'Flocon', []); assert.equal(m.last?.detail, 'Google 403 PERMISSION_DENIED : non');
+  reply = { reponse: 'Miaou', action: 'aucune', source: 'ia' };
+  assert.equal((await m.probe('salut', 'Flocon', []))?.text, 'Miaou'); assert.equal(m.failing, false); assert.equal(m.last?.source, 'ia');
 });
 test('aucune clé d’IA dans le site construit ni dans les sources', () => {
   const root = new URL('../../', import.meta.url), bad = /AIza[\w-]{30}|\bAQ\.[\w-]{20}|sk-[\w-]{20}/;

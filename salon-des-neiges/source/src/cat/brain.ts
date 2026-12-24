@@ -35,6 +35,8 @@ export class Brain {
   food = 0; water = 1;
   /** le joueur est là et s'occupe de lui */
   attention = false;
+  /** le joueur est en train de lui écrire : il reste là */
+  listening = false;
   onEat: () => void = () => {};
   onEvent: (e: Doing) => void = () => {};
   private task: Task = { doing: 'rest', spot: { ...HOME }, time: 28 };
@@ -93,14 +95,14 @@ export class Brain {
     this.speed = 0;
     if (!this.arrived) {
       // on lui parle : il s'arrête, sauf s'il rend service
-      if (this.attention && !t.asked) { this.turn(to, dt); this.pose = 'sit'; this.doing = 'rest'; return; }
+      if ((this.attention && !t.asked) || (this.listening && !this.follow)) { this.turn(to, dt); this.pose = 'sit'; this.doing = 'rest'; return; }
       // le joueur traîne loin derrière le guide : il l'attend
       if (t.asked && t.doing === 'wait' && !this.follow && d > 3.2) { this.turn(to, dt); this.pose = 'sit'; this.doing = 'wait'; return; }
       this.walk(dt, t.trot ? TROT : WALK);
       return;
     }
     // joueur presque sur lui : il s'écarte
-    if (d < 0.42 && t.doing !== 'sleep' && t.doing !== 'litter' && t.doing !== 'eat') {
+    if (d < 0.42 && !this.listening && t.doing !== 'sleep' && t.doing !== 'litter' && t.doing !== 'eat') {
       const away = nearest({ x: this.x - Math.sin(to) * 0.7, z: this.z - Math.cos(to) * 0.7 }, { ...this.player, r: 0.8 });
       if (away && this.go({ doing: 'rest', spot: { ...away, face: Math.atan2(player.x - away.x, player.z - away.z) }, time: 8, trot: true, asked: true })) return;
     }

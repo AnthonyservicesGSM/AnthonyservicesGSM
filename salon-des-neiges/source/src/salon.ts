@@ -31,12 +31,12 @@ import { GRIP } from './kitchen/items.ts';
 import { Cat } from './cat/cat.ts';
 import { CatMind } from './cat/ai.ts';
 import { answer, greet, learn, placeNamed, type Context, type Reply } from './cat/talk.ts';
-import { CAT_NAME_MAX, remember, tidy, type CatData } from './cat/memory.ts';
+import { catName, remember, type CatData } from './cat/memory.ts';
 import { Bubble } from './ui/bubble.ts';
 import type { Look } from './player/wardrobe.ts';
 import { FollowCamera, type Shot } from './player/camera.ts';
 
-const NOTE = 'Réponses par IA (Google). N’écrivez rien de privé.';
+const NOTE = 'Réponses par IA (Google). N’écrivez rien de privé.', NOTE_OFF = 'L’IA ne répond pas : phrases prêtes. N’écrivez rien de privé.';
 const WALK = 1.5, RUN = 3.3;
 const SEAT = { stand: { x: -2.64, z: 1.12 }, sit: { x: -2.38, z: 1.12 } };
 const LEVELS: Record<Level, string> = { leger: 'Léger', moyen: 'Moyen', ultra: 'Ultra' };
@@ -286,8 +286,11 @@ export class Salon {
   private controls() {
     const i = this.input = new Input(this.renderer.domElement, { stick: this.ui.stick, knob: this.ui.knob, pads: this.ui.pads });
     const u = this.bubble;
-    u.onSend = (t) => void this.hear(t); u.onPet = () => this.pet(); u.onClose = () => this.leaveCat(); u.onFocus = () => this.talkView();
-    u.onRename = () => { this.naming = true; this.showCat(); this.say('Tu veux changer mon nom ? Écris le nouveau.'); this.bubble.focus(); };
+    u.onSend = (t) => void this.hear(t); u.onName = (t) => this.baptize(t); u.onPet = () => this.pet(); u.onClose = () => this.leaveCat(); u.onFocus = () => this.talkView();
+    u.onRename = () => {
+      this.naming = !this.naming; this.showCat();
+      if (this.naming) { this.say('Tu veux changer mon nom ? Écris le nouveau, puis valide.'); this.bubble.focus(); } else this.say('D’accord, je garde mon nom.');
+    };
     i.onMode = (t) => this.ui.setTouch(t);
     this.ui.setTouch(i.touch);
     i.onLook = (x, y) => { if (this.chat && !this.bubble.typing) { this.chat = null; this.own = true; } this.camera.rotate(x, y); };
@@ -422,7 +425,7 @@ export class Salon {
     const c = this.store.data.cat;
     if (!c.name) this.naming = true;
     if (!this.bubble.open) this.said = '';
-    this.bubble.show({ name: c.name, naming: this.naming, canPet: !this.naming, note: this.naming ? '' : NOTE });
+    this.bubble.show({ name: c.name, naming: this.naming, canPet: !!c.name, note: this.mind.failing ? NOTE_OFF : NOTE });
     this.ui.hint(['square', 'triangle']);
     if (!this.said) { if (this.cat.brain.asleep) { this.said = greet(this.context(), true); this.bubble.say(this.said); } else this.say(greet(this.context(), false)); }
   }
@@ -438,24 +441,25 @@ export class Salon {
   }
   private pet() {
     const b = this.cat.brain;
-    if (this.mode !== 'free' || this.naming) return;
+    if (this.mode !== 'free' || !this.store.data.cat.name) return;
     this.talkView();
     b.wake();
     this.reachCat = 2.5;
   }
   private stroke() { this.reachCat = 0; this.player.gesture('stroke'); this.cat.petting = 4.2; this.said = 'Prrrr…'; this.bubble.say(this.said); }
+  /** le champ du nom, et lui seul, change le nom */
+  private baptize(text: string) {
+    const name = catName(text);
+    if (!name) { this.say('On dirait un message, pas un nom. Je l’ai mis dans le champ du dessous.'); this.bubble.toMessage(text); return; }
+    this.keep({ name });
+    this.naming = false;
+    this.bubble.blur();
+    this.showCat();
+    this.cat.model.happy = 2.5;
+    this.say(`${name}… J’aime beaucoup. Enchanté, ${this.store.data.name} !`);
+  }
   private async hear(message: string) {
     this.talkView();
-    if (this.naming) {
-      const name = tidy(message, CAT_NAME_MAX);
-      if (!name) return;
-      this.naming = false;
-      this.keep({ name });
-      this.bubble.show({ name, naming: false, canPet: true, note: NOTE });
-      this.cat.model.happy = 2.5;
-      this.say(`${name}… J’aime beaucoup. Enchanté, ${this.store.data.name} !`);
-      return;
-    }
     this.cat.brain.wake();
     const known = learn(message), c = this.store.data.cat, turn = ++this.turn;
     let r: Reply | null = null;
@@ -470,14 +474,16 @@ export class Salon {
     this.mind.note('joueur', message); this.mind.note('chat', r.text);
     if (this.bubble.open) this.act(r); else this.act({ ...r, action: r.action === 'me_guider' ? 'aucune' : r.action });
   }
-  private mind = new CatMind();
+  /** la conversation avec l'IA ; le mode test y lit la dernière réponse */
+  readonly mind = new CatMind();
   private turn = 0;
   /** le chat répond, et fait ce qu'on lui a demandé */
   private act(r: Reply) {
     const c = this.store.data.cat, b = this.cat.brain;
     if (r.forget) this.keep({ memories: [] });
     if (r.memory) this.keep({ memories: remember(c.memories, r.memory) });
-    if (r.rename) { this.keep({ name: r.rename }); this.bubble.show({ name: r.rename, naming: false, canPet: true, note: NOTE }); }
+    // un message ne change jamais son nom tout seul : il est proposé dans le champ du nom
+    if (r.rename) { this.naming = true; if (this.bubble.open) { this.showCat(); this.bubble.propose(r.rename); } }
     this.say(r.action === 'temps_restant' && !this.over ? `${r.text} Il reste ${this.left(split(this.clock.now(), this.target))}.` : r.text);
     const free = () => { this.chat = null; this.bubble.blur(); };
     if (r.action === 'cheminee_allumer') this.fire.stir();
@@ -560,7 +566,7 @@ export class Salon {
     this.player.hold(this.kitchen.held, this.kitchen.state.hand ? GRIP[this.kitchen.state.hand] : 0);
     const got = this.kitchen.label();
     this.ui.hand(got, () => this.kitchen.drink(), () => this.kitchen.tidy());
-    this.cat.brain.attention = this.bubble.open;
+    this.cat.brain.attention = this.bubble.open; this.cat.brain.listening = this.bubble.typing;
     this.cat.update(dt, p);
     // horloge : seule la date compte, jamais un minuteur
     const s = split(now, this.target), over = now >= this.target;
@@ -621,7 +627,8 @@ export class Salon {
     if (l > 0.05 && this.close) this.close = false;
     if (l > 0.05) { this.goal = null; if (this.kitchen.view) { this.kitchen.view = null; } }
     if (l > 0.05 && this.chat && !this.bubble.typing) this.chat = null;
-    if (this.chat && this.cat.brain.busyWalking) this.chat = null;
+    if (this.chat && this.cat.brain.busyWalking && !this.bubble.typing) this.chat = null;
+    if (l > 0.05 && this.bubble.typing) this.bubble.blur(); // manette ou joystick : on repart
     if (free && l > 0.05) {
       const want = (this.input.run ? RUN : WALK) * Math.min(1, l);
       this.speed += (want - this.speed) * (1 - Math.exp(-dt * 9));
@@ -704,6 +711,8 @@ export class Salon {
 
     if (this.mode === 'seated') { if (!this.ui.busy) this.ui.show(this.seatPanel()); this.hideCat(); return; }
     if (this.mode !== 'free') { this.hideCat(); return; }
+    // on lui écrit : la bulle reste ouverte, quoi qu'il se passe autour
+    if (this.bubble.open && this.bubble.typing && !this.ui.busy) { this.showCat(); this.follow(); return; }
     const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close || this.chat !== null || this.kitchen.view !== null);
     if (this.ui.busy) { this.hideCat(); return; }
     if (c?.id === 'cat') { this.ui.hide(); this.close = false; this.showCat(); if (this.still > 0.7 && !this.own && !this.cat.brain.busyWalking) this.talkView(); this.follow(); return; }

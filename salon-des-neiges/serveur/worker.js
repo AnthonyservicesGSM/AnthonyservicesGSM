@@ -1,4 +1,4 @@
-// Cerveau du chat de « Minuit au Salon », pour Cloudflare Workers.
+// Cerveau du chat du « Salon des Neiges », pour Cloudflare Workers.  Version 2
 // La clé Gemini n'est PAS ici : elle se range dans le secret CLE_API_IA.
 
 // ---------- Réglages ----------
@@ -36,8 +36,14 @@ const PHRASES = [
 
 // ---------- Outils ----------
 const auHasard = (liste) => liste[Math.floor(Math.random() * liste.length)];
-const secours = (raison) => ({ reponse: auHasard(PHRASES), action: 'aucune', source: 'secours', raison });
+// detail : l'explication de Google, lue par le mode test du site
+const secours = (raison, detail) => ({ reponse: auHasard(PHRASES), action: 'aucune', source: 'secours', raison, detail });
 const texte = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+// Le message d'erreur de Google, sans la clé ni les numéros du projet.
+function nettoyer(message, cle) {
+  return texte(String(message ?? '').replaceAll(cle, '[clé]').replace(/AIza[\w-]+|AQ\.[\w-]+/g, '[clé]').replace(/projects?[/:_ ]*(number:)?\s*[\w-]*\d{6,}/gi, '[projet]').replace(/\d{9,}/g, '[numéro]'), 300);
+}
 
 function repondre(donnees, statut = 200) {
   return new Response(JSON.stringify(donnees), {
@@ -100,13 +106,21 @@ async function demanderAGemini(donnees, cle) {
   if (!reponse.ok) {
     // visible seulement par toi, dans les journaux Cloudflare ; les paroles du joueur n'y sont pas écrites
     const detail = await reponse.json().catch(() => null);
-    console.error('Gemini', reponse.status, detail?.error?.message?.slice(0, 300) ?? '');
-    return secours(reponse.status === 429 ? 'quota' : 'erreur_ia');
+    const explication = `Google ${reponse.status} ${texte(detail?.error?.status, 60)} : ${nettoyer(detail?.error?.message, cle) || 'sans message'}`;
+    console.error('Gemini', explication);
+    return secours(reponse.status === 429 ? 'quota' : 'erreur_ia', explication);
   }
   const resultat = await reponse.json();
   const brut = (resultat.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join('');
-  const dit = JSON.parse(brut); // réponse vide ou coupée : erreur rattrapée plus bas
-  const phrase = texte(dit.reponse, 500);
+  let dit;
+  try {
+    dit = JSON.parse(brut);
+  } catch {
+    // réponse vide, coupée ou bloquée
+    const cause = texte(resultat.promptFeedback?.blockReason ?? resultat.candidates?.[0]?.finishReason, 60) || 'inconnue';
+    return secours('indisponible', `Réponse de Google inutilisable, cause : ${cause}`);
+  }
+  const phrase = texte(dit?.reponse, 500);
   if (!phrase) return secours('reponse_vide');
   return { reponse: phrase, action: ACTIONS.includes(dit.action) ? dit.action : 'aucune', source: 'ia' };
 }
@@ -117,7 +131,7 @@ export default {
     // Page de contrôle : ouvrir l'adresse du Worker dans un navigateur.
     if (request.method === 'GET') {
       const etat = env.CLE_API_IA ? 'Le secret CLE_API_IA est bien installé.' : 'Il manque le secret CLE_API_IA.';
-      return new Response(`Le chat est réveillé. ${etat}`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      return new Response(`Le chat est réveillé. ${etat} Version 2, modèle ${MODELE}.`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     }
 
     // Seul le site a le droit de parler au chat.
@@ -154,7 +168,7 @@ export default {
     if (message.length > LONGUEUR_MAX) return repondre({ erreur: 'message_trop_long', maximum: LONGUEUR_MAX }, 400);
 
     if (!env.CLE_API_IA) return repondre(secours('cle_absente'));
-    if (paysSansOffreGratuite(request)) return repondre(secours('pays'));
+    if (paysSansOffreGratuite(request)) return repondre(secours('pays', `Visiteur vu dans le pays ${request.cf?.country ?? 'inconnu'} : offre gratuite interdite`));
 
     const liste = (v) => (Array.isArray(v) ? v : []);
     const donnees = {
@@ -167,7 +181,7 @@ export default {
       return repondre(await demanderAGemini(donnees, env.CLE_API_IA.trim()));
     } catch (e) {
       console.error('Chat', e.name);
-      return repondre(secours('indisponible'));
+      return repondre(secours('indisponible', e.name === 'TimeoutError' ? 'Google n’a pas répondu en 12 secondes' : `Appel à Google impossible (${e.name})`));
     }
   },
 };
