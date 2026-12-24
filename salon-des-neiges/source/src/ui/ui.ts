@@ -1,4 +1,5 @@
 /** Interface : écran d'accueil, panneau unique, petit compte à rebours, messages. */
+import { canInstall, install, installed, isApple } from '../core/install.ts';
 import type { Action, Key, PanelView, TipIcon } from '../core/proximity.ts';
 import { NAME_MAX, cleanName, type Quality, type Settings } from '../core/store.ts';
 import { CARD_COLORS, WISH_MAX, cleanText, type Wish } from '../core/wishes.ts';
@@ -318,6 +319,7 @@ export class UI {
       const seg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Qualité' }, ...([['auto', 'Auto'], ['leger', 'Léger'], ['moyen', 'Moyen'], ['ultra', 'Ultra']] as [Quality, string][]).map(([q, t]) =>
         el('button', { type: 'button', 'aria-pressed': String(s.quality === q), click: () => { m.change({ quality: q }); this.settings(m, 'image'); } }, t)));
       body.push(el('div', { class: 'field' }, el('span', {}, 'Qualité'), seg), el('p', { class: 'muted' }, `Niveau actuel : ${m.level()}. Le nombre de flocons change à la prochaine visite.`), check('Vue grand-angle', s.wide, (v) => m.change({ wide: v })), range('Sensibilité du regard', s.sensitivity, 0.4, 2, (v) => m.change({ sensitivity: v })), check('Masquer les messages d’aide', s.hideTips, (v) => m.change({ hideTips: v })));
+      if (!installed()) body.push(canInstall() ? el('button', { type: 'button', class: 'install', click: () => void install().then((ok) => { if (ok) this.toast('Installé : cherchez l’icône bleue'); }) }, 'Installer l’application') : el('p', { class: 'muted' }, isApple() ? 'Installer : bouton Partager, puis « Sur l’écran d’accueil ».' : 'Installer : menu du navigateur, puis « Installer l’application ».'));
     } else if (tab === 'tenue') {
       body.push(wardrobe(s.look ?? DEFAULT_LOOK, (look) => m.change({ look })));
     } else if (tab === 'son') {

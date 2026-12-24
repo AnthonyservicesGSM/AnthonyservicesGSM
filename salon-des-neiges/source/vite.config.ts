@@ -1,4 +1,5 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -17,8 +18,10 @@ const media = (): Plugin => ({
     });
   },
 });
+const prints = Object.fromEntries((readdirSync(join(OUT, 'media'), { recursive: true }) as string[]).filter((f) => statSync(join(OUT, 'media', f)).isFile()).map((f) => [f.replaceAll('\\', '/'), createHash('sha1').update(readFileSync(join(OUT, 'media', f))).digest('hex').slice(0, 8)]));
 export default defineConfig({
   base: './',
+  define: { __MEDIA__: JSON.stringify(prints) },
   plugins: [media()],
   server: { allowedHosts: true },
   preview: { allowedHosts: true },

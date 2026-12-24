@@ -64,6 +64,14 @@ Vos pas, ceux du chat et la boule laissent des traces dans la neige et le sable 
 
 Touchez l'appareil photo, à droite. Un doigt tourne autour du personnage, deux doigts zooment et déplacent le cadre (à l'ordinateur : molette, et Maj pour déplacer). Choisissez un filtre (**Anime net**, **Fête**, **Neige**), une pose, et le format **9:16** ou **16:9**. Le bouton rose prend la photo, sans aucun bouton dessus ; ensuite **Partager** ou **Télécharger**. Taille : 1920 × 1080, ou 3840 × 2160 (**4K**) si l'appareil est assez puissant. Les photos ne sont envoyées nulle part sans vous.
 
+## L'arrivée, l'installation et le hors-ligne
+
+À l'entrée, la maison se dessine en points de lumière pendant 3 secondes ; **Passer** saute ce moment.
+
+Pour installer le salon comme une application : réglages (roue dentée) > **Image** > **Installer l'application**. Sur iPhone : bouton Partager, puis « Sur l'écran d'accueil ». Après une première visite complète, le salon s'ouvre aussi sans internet (sauf l'IA du chat, qui répond alors avec ses phrases toutes prêtes).
+
+La qualité (**Léger**, **Moyen**, **Ultra**) se choisit toute seule ; si le téléphone peine, la netteté baisse d'abord, puis le niveau.
+
 ## Voir le final sans attendre minuit
 
 Ajoutez `?test=1` à la fin de l'adresse :

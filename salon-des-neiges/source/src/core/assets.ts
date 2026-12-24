@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { unpack, type Pieces } from './pack.ts';
 
 const BASE = new URL('media/', document.baseURI).href;
+const at = (f: string) => `${BASE}${f}${__MEDIA__[f] ? `?v=${__MEDIA__[f]}` : ''}`;
 /** Deux nouveaux essais si le réseau flanche. */
 const again = <T>(job: () => Promise<T>, n = 2): Promise<T> => job().catch((e) => (n > 0 ? new Promise<void>((r) => setTimeout(r, 900)).then(() => again(job, n - 1)) : Promise.reject(e)));
 export class Assets {
@@ -21,20 +22,20 @@ export class Assets {
   }
   model = (file: string, weight: number): Promise<GLTF> => this.track(weight, () => this.glb(file));
   /** hors barre d'avancement : avatars et vêtements, chargés à la demande */
-  glb = (file: string): Promise<GLTF> => again(() => this.gltf.loadAsync(BASE + file));
+  glb = (file: string): Promise<GLTF> => again(() => this.gltf.loadAsync(at(file)));
   face(name: string): Promise<THREE.Texture> {
     let p = this.cache.get(name);
     if (!p) {
-      p = again(async () => { const t = await new THREE.TextureLoader().loadAsync(`${BASE}avatar/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t; });
+      p = again(async () => { const t = await new THREE.TextureLoader().loadAsync(at(`avatar/${name}.webp`)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t; });
       p.catch(() => this.cache.delete(name));
       this.cache.set(name, p);
     }
     return p;
   }
   /** volumes compacts : chat et personnages */
-  pieces = (file: string, weight: number): Promise<Pieces> => this.track(weight, async () => { const r = await fetch(BASE + file); if (!r.ok) throw new Error(`${file} : ${r.status}`); return unpack(await r.arrayBuffer()); });
+  pieces = (file: string, weight: number): Promise<Pieces> => this.track(weight, async () => { const r = await fetch(at(file)); if (!r.ok) throw new Error(`${file} : ${r.status}`); return unpack(await r.arrayBuffer()); });
   image = (file: string, srgb = true): Promise<THREE.Texture> => this.track(1, async () => {
-    const t = await new THREE.TextureLoader().loadAsync(BASE + file);
+    const t = await new THREE.TextureLoader().loadAsync(at(file));
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     return t;
   });

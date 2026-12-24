@@ -6,6 +6,7 @@ import { Store } from './core/store.ts';
 import { WishBook } from './core/wishes.ts';
 import { Clock } from './core/clock.ts';
 import { Salon } from './salon.ts';
+import { offline } from './core/install.ts';
 import { Stage } from './player/stage.ts';
 
 const ui = new UI(), store = new Store(), wishes = new WishBook(), clock = new Clock();
@@ -30,7 +31,7 @@ else {
     store.set({ name, look });
     salon.unlockSound();
     ui.progress(part);
-    ready.then(() => salon.enter(look)).then(() => { salon.start(); ui.open(); }, (e) => { console.error(e); ui.fail(LOST); });
+    ready.then(() => salon.enter(look)).then(() => { salon.start(); ui.open(); void offline(); }, (e) => { console.error(e); ui.fail(LOST); });
   });
   if (new URLSearchParams(location.search).get('test') === '1') void import('./ui/test-panel.ts').then((m) => m.testPanel(salon, clock, store, wishes));
 }
