@@ -81,6 +81,7 @@ export class UI {
     $('#tip').append(this.tipIcon, this.tipText, el('button', { type: 'button', class: 'x', 'aria-label': 'Fermer le message', click: () => this.closeTip() }, icon(ICONS.x)));
     $('#btn-settings').append(icon(ICONS.gear));
     $('#btn-music').append(icon(ICONS.note));
+    $('#btn-photo').append(icon(ICONS.camera));
     $('#btn-insta').append(icon(ICONS.insta));
     const vv = window.visualViewport;
     const fit = () => {
