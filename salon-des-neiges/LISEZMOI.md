@@ -33,6 +33,15 @@ Le site envoie le message au programme Cloudflare (`serveur/worker.js`), qui int
 
 Le message, le nom du chat, ses souvenirs et les six dernières phrases partent chez Google : la bulle prévient de ne rien écrire de privé. `serveur/worker.js` est une copie de référence : la modifier ici ne change rien en ligne, il faut la recoller dans Cloudflare.
 
+## La cuisine
+
+Elle est à droite du salon, derrière le cadre bleu. Carré ouvre ou utilise, Croix prend ou pose, Triangle passe à l'objet suivant. On ne tient qu'un objet à la fois : son nom s'affiche en haut à gauche, avec « Ranger » pour le remettre à sa place.
+
+- Placard à tasses (à droite du distributeur) : trois tasses. Placard à douceurs (à gauche) : chocolat, sucre, guimauves. Réfrigérateur : lait, carottes. Placard du bas, au bout du plan de travail : croquettes. Tiroirs : boutons, écharpe, chapeau.
+- Chocolat chaud : posez une tasse sous le distributeur, versez le chocolat et le lait (sucre et guimauves si vous voulez), appuyez sur le bouton, attendez 8 secondes, reprenez la tasse et buvez. Il y a quatre gorgées.
+- Croquettes : prenez le paquet, puis versez-le dans la gamelle du chat.
+- On peut poser ses affaires sur l'îlot ou à côté du distributeur. Tout revient à sa place quand on recharge la page.
+
 ## Voir le final sans attendre minuit
 
 Ajoutez `?test=1` à la fin de l'adresse :
@@ -91,6 +100,7 @@ salon-des-neiges/
     src/main.ts            démarrage
     src/salon.ts           assemble tout, règles du salon et final
     src/world/             monde : plan, maison, feu, baie, compte à rebours, décor
+    src/kitchen/           cuisine : règles et recette, provisions, portes et distributeur
     src/cat/               chat : journée, chemins, mémoire, phrases, affaires
     src/player/            avatars, garde-robe, joueur et caméra
     src/tree/              sapin, train, feux d'artifice

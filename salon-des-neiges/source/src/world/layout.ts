@@ -29,6 +29,18 @@ export const TABLE = { x: -3.4, z: 1.2, w: 0.7, d: 1.2, h: 0.42 } as const;
 export const RUGS = [{ x: -3.1, z: 1.2, r: 1.85 }, { x: 3.35, z: -2.95, r: 1.05 }] as const;
 export const PLAQUE = { x: 1.05, y: 1.5, z: SALON.z1 } as const;
 
+/** Rangements de la cuisine qui s'ouvrent, tous contre le mur est ; z0..z1 : largeur, shelf : hauteur de l'étagère du milieu. */
+const UNIT = 5.29 / 9;
+export const STORES = {
+  pantry: { z0: -1, z1: -1 + UNIT, y0: 0.09, y1: 0.86, shelf: 0.11 },
+  sweets: { z0: 0.02, z1: 1.05, y0: 1.5, y1: 2.3, shelf: 1.92 },
+  cups: { z0: 2.25, z1: 3.27, y0: 1.5, y1: 2.3, shelf: 1.92 },
+  drawers: { z0: 4.29 - UNIT, z1: 4.29, y0: 0.09, y1: 0.86, shelf: 0.5 },
+  fridge: { z0: 4.33, z1: 4.97, y0: 1.195, y1: 2.04, shelf: 1.58 },
+} as const;
+/** Distributeur de boissons chaudes, sur le plan de travail. */
+export const DISPENSER = { x: 9.74, y: 0.92, z: 1.62 } as const;
+
 export type Footprint = {
   id: string;
   label: string;

@@ -236,6 +236,16 @@ export class UI {
     this.render('!inventory', hung.length ? `Vœux de ${name} (${hung.length})` : `Vœux de ${name}`, body, [], () => this.onClose());
   }
 
+  private handKey = '';
+  /** ce que le joueur tient, avec « Boire » et « Ranger » */
+  hand(o: { name: string; drink: boolean } | null, drink: () => void, tidy: () => void) {
+    const k = o ? `${o.name}-${o.drink}` : '', box = $('#hand');
+    if (k === this.handKey) return;
+    this.handKey = k; box.hidden = !o;
+    if (!o) return;
+    box.replaceChildren(el('b', {}, o.name), ...(o.drink ? [el('button', { type: 'button', class: 'main', click: drink }, 'Boire')] : []), el('button', { type: 'button', click: tidy }, 'Ranger'));
+  }
+
   /* ----------------------------------------------------------- réglages */
   settings(m: MenuActions, tab: Tab = 'image') {
     const s = m.settings();

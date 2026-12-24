@@ -88,6 +88,10 @@ export class Sound {
     o.connect(b).connect(g).connect(this.master); o.start(t); v.start(t); o.stop(t + d + 0.05); v.stop(t + d + 0.05);
   }
   purr() { for (let i = 0; i < 24; i++) this.burst({ f: 150, type: 'lowpass', gain: 0.055 * (0.55 + 0.45 * Math.sin((i / 24) * Math.PI)), dur: 0.036, at: i * 0.043 }); }
+  door(open: boolean) { this.burst({ f: open ? 420 : 300, to: open ? 640 : 180, q: 1.2, gain: 0.07, dur: 0.16 }); if (!open) this.burst({ f: 160, type: 'lowpass', gain: 0.22, dur: 0.09, at: 0.13 }); }
+  pick() { this.burst({ f: 1500, q: 2, gain: 0.05, dur: 0.04 }); this.tone(520, 0.025, 0.07, 0.01); }
+  steam() { this.burst({ f: 3800, to: 2400, q: 0.5, gain: 0.045, dur: 0.5 }); this.burst({ f: 420, to: 620, q: 5, gain: 0.05, dur: 0.4 }); }
+  sip() { this.burst({ f: 900, to: 1900, q: 4, gain: 0.03, dur: 0.35, at: 0.7 }); this.burst({ f: 260, type: 'lowpass', gain: 0.1, dur: 0.09, at: 1.3 }); }
   crunch() { this.burst({ f: 2300 + Math.random() * 900, q: 1.6, gain: 0.035, dur: 0.05 }); }
   lick() { this.burst({ f: 1100, to: 700, q: 3, gain: 0.02, dur: 0.05 }); }
   pour(water = false) { for (let i = 0; i < 22; i++) this.burst(water ? { f: 700 + Math.random() * 900, q: 6, gain: 0.035, dur: 0.07, at: i * 0.045 } : { f: 2600 + Math.random() * 2200, q: 2.5, gain: 0.05, dur: 0.03, at: i * 0.04 + Math.random() * 0.03 }); }

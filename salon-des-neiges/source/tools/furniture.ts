@@ -1,7 +1,7 @@
 /** Mobilier du salon : tout est construit ici, en volumes simples et colorés. */
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BAY, byId, DOOR, KITCHEN, RUGS, SALON, SOFA, STATION, TABLE, TRAIN, TREE } from '../src/world/layout.ts';
+import { BAY, byId, DOOR, KITCHEN, RUGS, SALON, SOFA, STATION, STORES, TABLE, TRAIN, TREE } from '../src/world/layout.ts';
 import { cyl, put, rng, slab, V } from './geo.ts';
 
 const PI = Math.PI;
@@ -315,21 +315,32 @@ export function furnish() {
   kitchen();
 }
 
-/** Cuisine blanche : volumes de l'étape 1. L'étape 3 y ajoute portes, tiroirs et distributeur qui fonctionnent. */
+/** Cuisine blanche, volumes fixes. Portes, tiroirs, distributeur et provisions sont dans src/kitchen/ : ils bougent. */
 function kitchen() {
   const K = KITCHEN, cx = 9.4, edge = { color: C.white, seg: 0.4 };
   /** façade lisse, avec un creux de prise de main en haut */
   const front = (za: number, zb: number, x: number, dir: number, y0: number, y1: number, color: number = C.white) => slab('paint', [Math.min(x, x + dir * 0.02), Math.max(x, x + dir * 0.02), y0 + 0.004, y1 - 0.004, za + 0.003, zb - 0.003], { color, bevel: 0.004, seg: 0.4 });
-  slab('paint', [cx + 0.04, K.x1, 0.09, 0.86, -1, 4.29], { color: 0xdfe1ea, seg: 0.4 });
+  // caissons : pleins au milieu, creux derrière la porte des croquettes (à gauche) et les tiroirs (à droite)
+  const L = STORES.pantry, T = STORES.drawers;
+  slab('paint', [cx + 0.04, K.x1, 0.09, 0.86, L.z1, T.z0], { color: 0xdfe1ea, seg: 0.4 });
+  for (const [a, b] of [[L.z0, L.z1], [T.z0, T.z1]]) {
+    slab('paint', [K.x1 - 0.03, K.x1, 0.09, 0.86, a, b], edge);
+    slab('paint', [cx + 0.04, K.x1, 0.09, 0.11, a, b], edge); slab('paint', [cx + 0.04, K.x1, 0.84, 0.88, a, b], edge);
+  }
+  slab('paint', [cx + 0.04, K.x1, 0.09, 0.86, L.z1 - 0.015, L.z1], edge); slab('paint', [cx + 0.04, K.x1, 0.09, 0.86, T.z0, T.z0 + 0.015], edge); slab('paint', [cx + 0.04, K.x1, 0.09, 0.86, T.z1 - 0.015, T.z1], edge);
   slab('paint', [cx + 0.09, K.x1, 0, 0.09, -1, 4.29], { color: C.grey, seg: 0.6 });
   slab('gloss', [cx - 0.01, K.x1, 0.88, 0.92, -1, 4.29], { color: 0xf7f7fb, bevel: 0.006, seg: 0.25 });
-  for (let i = 0; i < 9; i++) { const [a, b] = [-1 + (5.29 * i) / 9, -1 + (5.29 * (i + 1)) / 9]; if (i % 3 === 1) { front(a, b, cx + 0.04, -1, 0.09, 0.34); front(a, b, cx + 0.04, -1, 0.35, 0.6); front(a, b, cx + 0.04, -1, 0.61, 0.85); } else front(a, b, cx + 0.04, -1, 0.09, 0.85); }
+  for (let i = 1; i < 8; i++) { const [a, b] = [-1 + (5.29 * i) / 9, -1 + (5.29 * (i + 1)) / 9]; if (i === 1 || i === 4) { front(a, b, cx + 0.04, -1, 0.09, 0.34); front(a, b, cx + 0.04, -1, 0.35, 0.6); front(a, b, cx + 0.04, -1, 0.61, 0.85); } else front(a, b, cx + 0.04, -1, 0.09, 0.85); }
   slab('gloss', [K.x1 - 0.012, K.x1, 0.92, 1.5, -1, 4.29], { color: 0xe4ecff, seg: 0.4 });
   // placards hauts, avec une niche ouverte et colorée
   for (const [a, b] of [[-1, 1.05], [2.25, 4.29]]) {
-    slab('paint', [9.67, K.x1, 1.5, 2.3, a, b], edge);
-    const n = Math.round((b - a) / 0.52);
-    for (let i = 0; i < n; i++) front(a + ((b - a) * i) / n, a + ((b - a) * (i + 1)) / n, 9.67, -1, 1.5, 2.3);
+    const open = a < 0 ? STORES.sweets : STORES.cups, [s0, s1] = a < 0 ? [a, open.z0] : [open.z1, b];
+    slab('paint', [9.67, K.x1, 1.5, 2.3, s0, s1], edge);
+    for (let i = 0; i < 2; i++) front(s0 + ((s1 - s0) * i) / 2, s0 + ((s1 - s0) * (i + 1)) / 2, 9.67, -1, 1.5, 2.3);
+    // placard qui s'ouvre : fond, côtés, dessus, dessous, étagère
+    slab('paint', [K.x1 - 0.02, K.x1, 1.5, 2.3, open.z0, open.z1], { color: a < 0 ? C.blush : 0xd6e3ff, seg: 0.3 });
+    for (const z of [open.z0, open.z1 - 0.02]) slab('paint', [9.67, K.x1, 1.5, 2.3, z, z + 0.02], edge);
+    for (const y of [1.5, open.shelf - 0.02, 2.28]) slab('paint', [9.67, K.x1, y, y + 0.02, open.z0, open.z1], edge);
     slab('glow', [9.72, 9.75, 1.492, 1.5, a + 0.05, b - 0.05], { color: 0xfff4e6, noShadow: true });
   }
   slab('paint', [K.x1 - 0.02, K.x1, 1.5, 2.3, 1.05, 2.25], { color: C.blush, seg: 0.4 });
@@ -343,9 +354,12 @@ function kitchen() {
   slab('gloss', [9.52, 9.86, 0.921, 0.9245, 2.45, 3.05], { color: C.grey, bevel: 0.001 }); slab('paint', [9.55, 9.83, 0.9235, 0.926, 2.48, 3.02], { color: 0x9aa0b4 });
   put('gloss', cyl(0.013, 0.013, 0.28, 14), 9.92, 1.06, 2.75, { color: C.ink }); put('gloss', new THREE.TorusGeometry(0.075, 0.011, 8, 18, PI), 9.845, 1.2, 2.75, { color: C.ink }); put('gloss', cyl(0.011, 0.011, 0.05, 10), 9.77, 1.175, 2.75, { color: C.ink });
   // réfrigérateur blanc, aimants colorés
-  slab('gloss', [9.34, K.x1, 0.03, 2.05, 4.32, 4.98], { color: 0xf2f3f8, bevel: 0.03, seg: 0.25 });
-  slab('gloss', [9.31, 9.35, 0.05, 1.18, 4.33, 4.97], { color: C.white, bevel: 0.012, seg: 0.3 }); slab('gloss', [9.31, 9.35, 1.195, 2.04, 4.33, 4.97], { color: C.white, bevel: 0.012, seg: 0.3 });
-  for (const [y, z, c] of [[1.72, 4.55, C.pink], [1.62, 4.7, C.gold], [1.78, 4.78, C.blue], [1.55, 4.52, C.green]]) put('gloss', cyl(0.024, 0.024, 0.012, 20).rotateZ(PI / 2), 9.305, y, z, { color: c });
+  slab('gloss', [9.34, K.x1, 0.03, 1.19, 4.32, 4.98], { color: 0xf2f3f8, bevel: 0.02, seg: 0.25 });
+  slab('gloss', [K.x1 - 0.04, K.x1, 1.19, 2.05, 4.32, 4.98], { color: 0xe8f3ff, seg: 0.25 }); slab('gloss', [9.34, K.x1, 2.01, 2.05, 4.32, 4.98], { color: 0xf2f3f8, seg: 0.25 });
+  for (const z of [4.32, 4.95]) slab('gloss', [9.34, K.x1, 1.19, 2.05, z, z + 0.03], { color: 0xf2f3f8, seg: 0.25 });
+  slab('gloss', [9.4, K.x1, STORES.fridge.shelf - 0.015, STORES.fridge.shelf, 4.35, 4.95], { color: 0xcfe6ff, seg: 0.25 }); slab('glow', [9.95, 9.958, 1.96, 1.985, 4.4, 4.9], { color: 0xf2f8ff, noShadow: true });
+  slab('gloss', [9.31, 9.35, 0.05, 1.18, 4.33, 4.97], { color: C.white, bevel: 0.012, seg: 0.3 });
+  for (const [y, z, c] of [[1.02, 4.55, C.pink], [0.92, 4.7, C.gold], [1.06, 4.78, C.blue], [0.85, 4.52, C.green]]) put('gloss', cyl(0.024, 0.024, 0.012, 20).rotateZ(PI / 2), 9.305, y, z, { color: c });
   // îlot : plateau blanc, côté bleu
   const f = byId('island'), [a, b, c, d] = [f.x - 0.4, f.x + 0.4, f.z - 0.92, f.z + 0.92];
   slab('paint', [a + 0.18, b, 0.07, 0.87, c + 0.02, d - 0.02], { color: C.blue, seg: 0.3 }); slab('paint', [a + 0.22, b - 0.04, 0, 0.07, c + 0.06, d - 0.06], { color: C.ink, seg: 0.6 });
