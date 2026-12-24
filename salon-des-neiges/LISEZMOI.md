@@ -27,6 +27,12 @@ Un chat blanc vit dans le salon. À moins d'un mètre et demi, une bulle s'ouvre
 
 Vous pouvez lui demander : « emmène-moi à la cuisine », « viens », « va dormir », « allume le feu », « éteins le feu », « arrête le train », « combien de temps il reste ? ». Ses gamelles sont dans la cuisine, au pied du mur de gauche en entrant : à vous de les remplir.
 
+### Son intelligence artificielle
+
+Le site envoie le message au programme Cloudflare (`serveur/worker.js`), qui interroge Gemini. La clé reste chez Cloudflare, dans le secret `CLE_API_IA` : elle n'est ni dans le site, ni dans ce dépôt. Le site ne connaît que l'adresse du programme, écrite dans `source/src/cat/ai.ts`. Si l'IA ne répond pas, le chat utilise ses phrases prêtes et obéit quand même.
+
+Le message, le nom du chat, ses souvenirs et les six dernières phrases partent chez Google : la bulle prévient de ne rien écrire de privé. `serveur/worker.js` est une copie de référence : la modifier ici ne change rien en ligne, il faut la recoller dans Cloudflare.
+
 ## Voir le final sans attendre minuit
 
 Ajoutez `?test=1` à la fin de l'adresse :
@@ -79,6 +85,7 @@ Le site change une à deux minutes plus tard. Si l'ancienne version reste affich
 salon-des-neiges/
   index.html, app/         le site construit (ne pas modifier à la main)
   media/                   objets 3D, avatars, lumière
+  serveur/worker.js        copie du programme Cloudflare du chat (sans la clé)
   CREDITS.md               liste des ressources et licences
   source/
     src/main.ts            démarrage

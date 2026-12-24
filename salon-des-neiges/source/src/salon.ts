@@ -27,12 +27,14 @@ import { Fireworks } from './tree/fireworks.ts';
 import { Player } from './player/player.ts';
 import { Dressing, type Gesture } from './player/avatar.ts';
 import { Cat } from './cat/cat.ts';
-import { answer, greet, type Context, type Reply } from './cat/talk.ts';
+import { CatMind } from './cat/ai.ts';
+import { answer, greet, learn, placeNamed, type Context, type Reply } from './cat/talk.ts';
 import { CAT_NAME_MAX, remember, tidy, type CatData } from './cat/memory.ts';
 import { Bubble } from './ui/bubble.ts';
 import type { Look } from './player/wardrobe.ts';
 import { FollowCamera, type Shot } from './player/camera.ts';
 
+const NOTE = 'Réponses par IA (Google). N’écrivez rien de privé.';
 const WALK = 1.5, RUN = 3.3;
 const SEAT = { stand: { x: -2.64, z: 1.12 }, sit: { x: -2.38, z: 1.12 } };
 const LEVELS: Record<Level, string> = { leger: 'Léger', moyen: 'Moyen', ultra: 'Ultra' };
@@ -409,7 +411,7 @@ export class Salon {
     const c = this.store.data.cat;
     if (!c.name) this.naming = true;
     if (!this.bubble.open) this.said = '';
-    this.bubble.show({ name: c.name, naming: this.naming, canPet: !this.naming });
+    this.bubble.show({ name: c.name, naming: this.naming, canPet: !this.naming, note: this.naming ? '' : NOTE });
     this.ui.hint(['square', 'triangle']);
     if (!this.said) { if (this.cat.brain.asleep) { this.said = greet(this.context(), true); this.bubble.say(this.said); } else this.say(greet(this.context(), false)); }
   }
@@ -438,20 +440,33 @@ export class Salon {
       if (!name) return;
       this.naming = false;
       this.keep({ name });
-      this.bubble.show({ name, naming: false, canPet: true });
+      this.bubble.show({ name, naming: false, canPet: true, note: NOTE });
       this.cat.model.happy = 2.5;
       this.say(`${name}… J’aime beaucoup. Enchanté, ${this.store.data.name} !`);
       return;
     }
     this.cat.brain.wake();
-    this.act(answer(message, this.context()));
+    const known = learn(message), c = this.store.data.cat, turn = ++this.turn;
+    let r: Reply | null = null;
+    // nom et oubli : affaire personnelle, réglée ici sans passer par internet
+    if (!known.rename && !known.forget && this.mind.awake) {
+      this.bubble.think();
+      const t = await this.mind.think(message, c.name, c.memories);
+      if (turn !== this.turn) return; // une question plus récente est partie
+      if (t) r = { ...t, memory: known.memory, place: placeNamed(message) ?? placeNamed(t.text) ?? 'sapin' };
+    }
+    r ??= answer(message, this.context());
+    this.mind.note('joueur', message); this.mind.note('chat', r.text);
+    if (this.bubble.open) this.act(r); else this.act({ ...r, action: r.action === 'me_guider' ? 'aucune' : r.action });
   }
+  private mind = new CatMind();
+  private turn = 0;
   /** le chat répond, et fait ce qu'on lui a demandé */
   private act(r: Reply) {
     const c = this.store.data.cat, b = this.cat.brain;
     if (r.forget) this.keep({ memories: [] });
     if (r.memory) this.keep({ memories: remember(c.memories, r.memory) });
-    if (r.rename) { this.keep({ name: r.rename }); this.bubble.show({ name: r.rename, naming: false, canPet: true }); }
+    if (r.rename) { this.keep({ name: r.rename }); this.bubble.show({ name: r.rename, naming: false, canPet: true, note: NOTE }); }
     this.say(r.action === 'temps_restant' && !this.over ? `${r.text} Il reste ${this.left(split(this.clock.now(), this.target))}.` : r.text);
     const free = () => { this.chat = null; this.bubble.blur(); };
     if (r.action === 'cheminee_allumer') this.fire.stir();

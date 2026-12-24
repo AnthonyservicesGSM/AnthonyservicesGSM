@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Clock, FINALE, finaleAt, parseTarget, seasonDay, seasonProgress, seasonStart, split, toLocalInput, DEFAULT_TARGET, sunlight } from '../src/core/clock.ts';
 import { cleanName, sanitizeSettings } from '../src/core/store.ts';
@@ -14,6 +14,7 @@ import { checkPlan } from '../tools/plan-check.ts';
 import { Brain, GUIDE, HOME, SPOTS } from '../src/cat/brain.ts';
 import { free, path } from '../src/cat/nav.ts';
 import { answer, learn, placeIn, type Context } from '../src/cat/talk.ts';
+import { CatMind } from '../src/cat/ai.ts';
 import { remember, sanitizeCat } from '../src/cat/memory.ts';
 
 const T = parseTarget(DEFAULT_TARGET);
@@ -228,4 +229,24 @@ test('chat : phrases, demandes et souvenirs sans internet', () => {
   assert.equal(m.length, 10); assert.equal(remember(m, 'SOUVENIR 14').length, 10);
   const s = sanitizeCat({ name: 'x'.repeat(50), memories: [1, 'é'.repeat(400), ''], food: 9 });
   assert.deepEqual([s.name.length, s.memories.length, s.memories[0].length, s.food], [20, 1, 120, 1]);
+});
+test('chat : l’IA répond, sinon null, et on ne l’appelle plus pendant sa pause', async () => {
+  let now = 0, sent: Record<string, unknown> = {}, calls = 0, reply: unknown = { reponse: ' Suis-moi. ', action: 'me_guider', source: 'ia' };
+  const get = (async (_: string, o: RequestInit) => { calls++; sent = JSON.parse(String(o.body)); if (reply === 'panne') throw new Error('réseau'); return new Response(JSON.stringify(reply)); }) as unknown as typeof fetch;
+  const m = new CatMind(get, () => now);
+  assert.deepEqual(await m.think('x'.repeat(900), 'Flocon', ['a']), { text: 'Suis-moi.', action: 'me_guider' });
+  assert.equal(String(sent.message).length, 300); assert.deepEqual([sent.nomChat, sent.souvenirs, sent.historique], ['Flocon', ['a'], []]);
+  for (let i = 0; i < 9; i++) m.note('joueur', `m${i}`);
+  reply = { reponse: 'ok', action: 'exploser', source: 'ia' };
+  assert.deepEqual(await m.think('salut', 'Flocon', []), { text: 'ok', action: 'aucune' });
+  assert.equal((sent.historique as unknown[]).length, 6);
+  reply = { reponse: 'Mrrr', action: 'aucune', source: 'secours', raison: 'quota' };
+  assert.equal(await m.think('salut', 'Flocon', []), null);
+  const n = calls; assert.equal(m.awake, false); await m.think('salut', 'Flocon', []); assert.equal(calls, n);
+  now = 130_000; reply = 'panne'; assert.equal(await m.think('salut', 'Flocon', []), null); assert.equal(m.awake, false);
+});
+test('aucune clé d’IA dans le site construit ni dans les sources', () => {
+  const root = new URL('../../', import.meta.url), bad = /AIza[\w-]{30}|\bAQ\.[\w-]{20}|sk-[\w-]{20}/;
+  const walk = (d: URL): void => { for (const f of readdirSync(d, { withFileTypes: true })) { if (/^(node_modules|media|\.vite)$/.test(f.name)) continue; const u = new URL(f.name + (f.isDirectory() ? '/' : ''), d); if (f.isDirectory()) walk(u); else if (/\.(js|ts|html|css|json|md|mjs|txt|env)$/.test(f.name)) assert.ok(!bad.test(readFileSync(u, 'utf8')), u.pathname); } };
+  walk(root);
 });
