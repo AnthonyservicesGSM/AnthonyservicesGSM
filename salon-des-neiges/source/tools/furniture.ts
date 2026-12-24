@@ -1,7 +1,8 @@
 /** Mobilier du salon : tout est construit ici, en volumes simples et colorés. */
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BAY, byId, DOOR, KITCHEN, RUGS, SALON, SOFA, STATION, STORES, TABLE, TRAIN, TREE } from '../src/world/layout.ts';
+import { BAY, byId, DOOR, KITCHEN, PIANO, RUGS, SALON, SOFA, SPEAKERS, STATION, STORES, TABLE, TRAIN, TREE } from '../src/world/layout.ts';
 import { cyl, put, rng, slab, V } from './geo.ts';
 
 const PI = Math.PI;
@@ -256,14 +257,52 @@ export function furnish() {
     post(BAY.x0 + 0.02, 0.04); post(BAY.x1 - 0.02, 0.04); post(BAY.doorX0, 0.035);
     for (const x of [-1.8, 0.4]) post(x, 0.028);
     rail(BAY.x0, BAY.x1, 0.02, 0.04); rail(BAY.x0, BAY.x1, BAY.h - 0.02, 0.04);
-    const zd = zc + 0.05;
-    for (const x of [BAY.doorX0 + 0.02, BAY.doorX1 - 0.05]) post(x, 0.04, 0.04, BAY.h - 0.04, zd);
-    slab('gloss', [BAY.doorX0 + 0.012, BAY.doorX0 + 0.03, 0.85, 1.35, zd + 0.03, zd + 0.045], { color: C.gold, bevel: 0.005 });
     const y = (x: number) => 4.56 - 0.17 * Math.abs(Math.sin(((x + 4.2) / 2.1) * PI)) ** 1.2, P: THREE.Vector3[] = [];
     for (let i = 0; i <= 64; i++) { const x = -4.2 + (8.4 * i) / 64; P.push(V(x, y(x), z0 + 0.05)); }
     put('paint', new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 128, 0.006, 5), 0, 0, 0, { color: C.ink, noShadow: true });
     const cols = [0xff86ba, 0xffd36b, 0x7fa0ff, 0x8fe8bd, 0xff8a7a];
     for (let i = 0; i < 24; i++) { const x = -4.2 + (8.4 * (i + 0.5)) / 24; put('glow', ball(0.042, 14, 10), x, y(x) - 0.052, z0 + 0.05, { color: cols[i % 5], noShadow: true }); put('paint', cyl(0.014, 0.014, 0.022, 10), x, y(x) - 0.01, z0 + 0.05, { color: C.ink, noShadow: true }); }
+  }
+  /* piano droit blanc : les touches, mobiles, sont ajoutées par le site */
+  {
+    const { x, z, w, d, h: H, keyY, keyZ, keys } = PIANO, back = z + d / 2, L = x - w / 2, R = x + w / 2, face = back - 0.32;
+    slab('gloss', [L, R, 0.1, H - 0.03, face, back], { color: C.white, bevel: 0.012, seg: 0.25 });
+    slab('gloss', [L - 0.012, R + 0.012, H - 0.03, H, face - 0.03, back], { color: C.blue, bevel: 0.012, seg: 0.3 });
+    slab('gloss', [L, R, 0, 0.1, face + 0.02, back], { color: C.blue, bevel: 0.006, seg: 0.3 });
+    // plateau du clavier, joues, règle devant les touches
+    slab('gloss', [L, R, keyY - 0.12, keyY - 0.045, keyZ - 0.035, face + 0.01], { color: C.white, bevel: 0.01, seg: 0.25 });
+    slab('gloss', [x - keys / 2, x + keys / 2, keyY - 0.05, keyY - 0.03, keyZ - 0.03, face], { color: C.ink, seg: 0.3 });
+    for (const [a, b] of [[L, x - keys / 2 - 0.004], [x + keys / 2 + 0.004, R]]) slab('gloss', [a, b, keyY - 0.06, keyY + 0.05, keyZ - 0.035, face + 0.01], { color: C.white, bevel: 0.012, seg: 0.25 });
+    slab('gloss', [x - keys / 2, x + keys / 2, keyY - 0.01, keyY + 0.035, face - 0.012, face + 0.01], { color: C.pink, seg: 0.3 });
+    // pupitre et partition, liseré doré
+    slab('paint', [x - 0.42, x + 0.42, keyY + 0.075, keyY + 0.09, face - 0.05, face], { color: C.gold, bevel: 0.004, seg: 0.3 });
+    const lean = (sx: number, c: number, g: THREE.BufferGeometry, up: number) => put('paint', g, x + sx, keyY + 0.215 + up, face - 0.035, { color: c, m: new THREE.Matrix4().makeRotationX(0.13) });
+    for (const s of [-1, 1]) {
+      lean(s * 0.105, 0xffffff, new THREE.BoxGeometry(0.2, 0.25, 0.004), 0);
+      for (let i = 0; i < 4; i++) lean(s * 0.105, [C.blue, C.pink, C.gold, C.green][i], new THREE.BoxGeometry(0.15, 0.007, 0.006), 0.075 - i * 0.05);
+    }
+    // pieds en console, et trois pédales dorées
+    for (const s of [L + 0.05, R - 0.05]) { put('gloss', cyl(0.022, 0.03, keyY - 0.12, 16), s, (keyY - 0.12) / 2, keyZ + 0.03, { color: C.blue }); }
+    for (const p of [-0.09, 0, 0.09]) slab('gloss', [x + p - 0.018, x + p + 0.018, 0.035, 0.05, face - 0.11, face + 0.03], { color: C.gold, bevel: 0.005 });
+    // vase et petite étoile posés dessus
+    put('gloss', puck(0.05, 0.13, 0.012, 24, 0.035), x + 0.55, H, back - 0.17, { color: C.pink });
+    put('paint', ball(0.06, 16, 12), x + 0.55, H + 0.19, back - 0.17, { color: C.green }); for (let i = 0; i < 7; i++) put('paint', ball(0.014, 8, 6), x + 0.55 + Math.cos(i * 2.4) * 0.055, H + 0.19 + Math.sin(i * 1.7) * 0.045, back - 0.2 + Math.sin(i * 2.4) * 0.02, { color: [C.red, C.gold][i % 2] });
+    // banc
+    const q = byId('bench');
+    put('soft', plate(q.w, q.d, 0.09, 0.05, 0.022), q.x, 0.41, q.z, { color: C.blue });
+    slab('gloss', [q.x - q.w / 2 + 0.03, q.x + q.w / 2 - 0.03, 0.36, 0.41, q.z - q.d / 2 + 0.03, q.z + q.d / 2 - 0.03], { color: C.white, bevel: 0.008, seg: 0.3 });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) put('gloss', cyl(0.013, 0.02, 0.36, 12), q.x + a * (q.w / 2 - 0.07), 0.18, q.z + b * (q.d / 2 - 0.07), { color: C.white });
+  }
+  /* cinq enceintes blanches, tournées vers le milieu de la pièce */
+  for (const s of SPEAKERS) {
+    const mid = s.x < 6 ? [0, 0] : [8.2, 2], a = Math.atan2(mid[0] - s.x, mid[1] - s.z), m = (dx: number, dy: number, dz: number, rx = 0) => new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeTranslation(dx, dy, dz)).multiply(new THREE.Matrix4().makeRotationX(rx));
+    put('gloss', new RoundedBoxGeometry(0.2, 0.34, 0.19, 3, 0.03), s.x, s.y, s.z, { color: C.white, m: m(0, 0, 0) });
+    for (const [r, y, c] of [[0.066, -0.06, C.blue], [0.032, 0.085, C.pink]]) {
+      put('paint', cyl(r, r, 0.012, 28), s.x, s.y, s.z, { color: C.ink, m: m(0, y, 0.094, PI / 2) });
+      put('paint', new THREE.TorusGeometry(r, 0.006, 8, 30), s.x, s.y, s.z, { color: c, m: m(0, y, 0.1) });
+      put('gloss', ball(r * 0.42, 14, 10), s.x, s.y, s.z, { color: c, m: m(0, y, 0.096) });
+    }
+    put('paint', cyl(0.012, 0.012, 0.2, 10), s.x, s.y, s.z, { color: C.grey, m: m(0, 0, -0.15, PI / 2) });
   }
   /* anneaux lumineux suspendus, et bandeau du plafond */
   {

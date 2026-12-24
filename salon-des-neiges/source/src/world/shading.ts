@@ -18,13 +18,18 @@ export const shared = {
   uStatic: { value: null as THREE.Texture | null },
   uStaticOn: { value: 0 },
   uTime: { value: 0 },
+  /** temps qu'il fait : neige au sol, flaques, soleil, ciel couvert, pluie (0 à 1) */
+  uCover: { value: 0.9 }, uWet: { value: 0 }, uSun: { value: 0 }, uGrey: { value: 0.5 }, uRain: { value: 0 },
 };
 export const SKY_NIGHT = new THREE.Color(0.26, 0.3, 0.52), SKY_DAY = new THREE.Color(1.0, 1.08, 1.2);
-export type Probe = { up: { value: THREE.Color }; down: { value: THREE.Color } };
-export const makeProbe = (): Probe => ({ up: { value: new THREE.Color() }, down: { value: new THREE.Color() } });
+/** direction du soleil (et de la lune) : au nord, un peu à gauche de la baie */
+export const SUN = new THREE.Vector3(-0.2877, 0.46, -0.84).normalize();
+export type Probe = { up: { value: THREE.Color }; down: { value: THREE.Color }; /** soleil reçu dehors */ sun: { value: THREE.Color } };
+export const makeProbe = (): Probe => ({ up: { value: new THREE.Color() }, down: { value: new THREE.Color() }, sun: { value: new THREE.Color(0, 0, 0) } });
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** Lumière ambiante en un point, pour les objets mobiles et le sapin. */
-export function probeAt(p: { x: number; y: number; z: number }, out: Probe) {
+export function probeAt(p: { x: number; y: number; z: number }, out: Probe, shade = 0) {
   // murs, sol et plafond clairs renvoient beaucoup de lumière ; les ombres tirent vers le lilas
   const up = [1.05, 1.03, 1.06], dn = [0.98, 0.93, 1.1];
   const inKitchen = p.x > SALON.x1 + 0.1;
@@ -36,6 +41,13 @@ export function probeAt(p: { x: number; y: number; z: number }, out: Probe) {
     const u = e * (0.32 + 0.5 * Math.max(0, k)), d = e * (0.14 + 0.4 * Math.max(0, -k));
     for (let i = 0; i < 3; i++) { up[i] += u * l.color[i]; dn[i] += d * l.color[i]; }
   }
+  // dehors : lumière du ciel et de la neige, selon l'heure et le temps ; passage en douceur sous le linteau
+  const k = Math.min(1, Math.max(0, (-4.7 - p.z) / 1.6)), day = shared.uDay.value, grey = shared.uGrey.value, room = Math.max(0.2, shared.uRoom.value), sun = shared.uSun.value * (1 - shade) * k;
+  if (k > 0) {
+    const sky = [mix(0.3, 2.0, day), mix(0.36, 2.1, day), mix(0.78, 2.35, day)], snow = [mix(0.2, 1.7, day), mix(0.25, 1.8, day), mix(0.62, 2.2, day)], dim = 1 - grey * 0.22;
+    for (let i = 0; i < 3; i++) { up[i] = mix(up[i], (sky[i] * dim) / room, k); dn[i] = mix(dn[i], (snow[i] * dim) / room, k); }
+  }
+  out.sun.value.setRGB(mix(0.18, 1.5, day) * sun, mix(0.22, 1.35, day) * sun, mix(0.42, 1.05, day) * sun);
   out.up.value.setRGB(up[0], up[1], up[2]);
   out.down.value.setRGB(dn[0], dn[1], dn[2]);
 }
@@ -91,7 +103,7 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, mode: Mode, 
   mat.onBeforeCompile = (s) => {
     if (!s.fragmentShader.includes('#include <lights_fragment_begin>')) return;
     Object.assign(s.uniforms, shared, o.uniforms ?? {});
-    if (typeof mode !== 'string') Object.assign(s.uniforms, { uUp: mode.up, uDown: mode.down });
+    if (typeof mode !== 'string') Object.assign(s.uniforms, { uUp: mode.up, uDown: mode.down, uSunC: mode.sun });
     const flat = kind !== 'map', world = !!o.tint?.includes('vWorld');
     const vary = (world ? 'varying vec3 vWorld; varying vec3 vWn;' : '') + { vertex: 'centroid varying vec4 vLit;', map: 'centroid varying vec2 vLm;', probe: '' }[kind] + (o.vcolor ? 'centroid varying vec3 vTint;' : '');
     s.vertexShader = s.vertexShader
@@ -102,13 +114,14 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, mode: Mode, 
       map: `vec3 lm = texture2D( uLightTex, vec2( vLm.x, vLm.y * .5 ) ).rgb; float lw = texture2D( uLightTex, vec2( vLm.x, vLm.y * .5 + .5 ) ).g;
         vec3 baked = lm * lm * ${BAKE_MAX.toFixed(1)} * uRoom + lw * lw * PI * uSky;`,
       probe: `vec3 wn = inverseTransformDirection( normal, viewMatrix );
-        vec3 baked = mix( uDown, uUp, smoothstep( -.25, .3, wn.y ) ) * uRoom + uSky * .5 * saturate( .4 - wn.z * .6 );`,
+        vec3 baked = mix( uDown, uUp, smoothstep( -.25, .3, wn.y ) ) * uRoom + uSky * .5 * saturate( .4 - wn.z * .6 );
+        vec3 sunny = uSunC * cel( dot( wn, vec3( ${SUN.toArray().map((v) => v.toFixed(4)).join(', ')} ) ) );`,
     }[kind];
     const lights = THREE.ShaderChunk.lights_fragment_begin
       .replace(SHADOW_CALL, 'softShadow( spotShadowMap[ i ], spotLightShadow.shadowMapSize, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] ) * ( uStaticOn > .5 ? softShadow( uStatic, spotLightShadow.shadowMapSize, spotLightShadow.shadowBias, spotLightShadow.shadowRadius, vSpotLightCoord[ i ] ) : 1. )')
-      .replace(AMBIENT, `${AMBIENT}\n${baked}\n${LIFT}\nirradiance += baked;`);
+      .replace(AMBIENT, `${AMBIENT}\n${baked}\n${LIFT}\n${kind === 'probe' ? 'baked += sunny;' : ''}\nirradiance += baked;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n#define TAPS ${TAPS}\n${flat ? CEL : ''}\nuniform float uTime;\n${vary}\n${kind === 'map' ? 'uniform sampler2D uLightTex;' : ''}${kind === 'probe' ? 'uniform vec3 uUp; uniform vec3 uDown;' : ''}\n${o.head ?? ''}`)
+      .replace('#include <common>', `#include <common>\n#define TAPS ${TAPS}\n${flat ? CEL : ''}\nuniform float uTime;\n${vary}\n${kind === 'map' ? 'uniform sampler2D uLightTex;' : ''}${kind === 'probe' ? 'uniform vec3 uUp; uniform vec3 uDown; uniform vec3 uSunC;' : ''}\n${o.head ?? ''}`)
       .replace('void main() {', `${FRAG_HEAD}\nvoid main() {`)
       .replace('#include <lights_physical_pars_fragment>', flat ? THREE.ShaderChunk.lights_physical_pars_fragment.replace(DOT, 'float dotNL = cel( dot( geometryNormal, directLight.direction ) );') : '#include <lights_physical_pars_fragment>')
       .replace('#include <emissivemap_fragment>', o.glow ? `totalEmissiveRadiance = ${o.vcolor ? 'vTint * vTint' : 'diffuseColor.rgb'} * ${o.glow.toFixed(2)} * mix( .5, 1., uRoom ); diffuseColor.rgb *= .1;` : '#include <emissivemap_fragment>')

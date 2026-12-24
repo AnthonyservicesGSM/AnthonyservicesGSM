@@ -58,7 +58,7 @@ export function answer(message: string, c: Context): Reply {
   if (has(/triste|seul|pleure|fatigue|mal\b/)) return say(['Viens t’asseoir près du feu, je reste avec toi. Et si ça dure, parles-en à quelqu’un de proche.']);
   if (has(/voeu|carte|sapin/)) return say(['Écris ton vœu sur une carte, à la table basse, puis accroche-la au sapin.']);
   if (has(/teddy|instagram|createur|qui a fait/)) return say(['C’est le salon de Teddy. Pour lui écrire, il y a une plaque près de la porte.']);
-  if (has(/avatar|vetement|tenue|habit/)) return say(['Pour changer de tenue, ouvre les réglages, puis Garde-robe.']);
+  if (has(/avatar|vetement|tenue|habit/)) return say(['Pour changer de tenue, ouvre les réglages, puis Tenue.']);
   if (has(/chocolat|boisson|cuisine/)) return say(['La cuisine est à droite en entrant. Demande-moi de t’y emmener.']);
   if (has(/au revoir|a bientot|bye|a plus/)) return say(['À bientôt. Je garde le salon.']);
   if (has(/aide|que (peux|sais)-tu|tu fais quoi|quoi faire/)) return say(['Je peux te guider dans le salon, allumer le feu, lancer le train, ou te dire combien de temps il reste.']);

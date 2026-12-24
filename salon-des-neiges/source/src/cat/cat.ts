@@ -4,6 +4,7 @@ import type { Pieces } from '../core/pack.ts';
 import { Brain } from './brain.ts';
 import { CatModel } from './model.ts';
 import { CatThings, floorAt } from './things.ts';
+import { groundAt, isOut } from '../world/layout.ts';
 
 export class Cat {
   readonly group = new THREE.Group();
@@ -20,7 +21,7 @@ export class Cat {
   constructor(p: Pieces) { this.model = new CatModel(p); this.group.add(this.model.root, this.things.group); this.place(0); }
   private place(dt: number) {
     const b = this.brain, r = this.model.root, k = dt ? 1 - Math.exp(-dt * 12) : 1, x = b.x, z = b.z;
-    this.bump += (floorAt(x, z) - this.bump) * k;
+    this.bump += (floorAt(x, z) + (isOut(z) ? groundAt(x, z) : 0) - this.bump) * k;
     r.position.set(x, this.bump, z); r.rotation.y = b.heading;
   }
   update(dt: number, player: { x: number; z: number }) {

@@ -11,8 +11,11 @@ import { detect, Governor, PROFILES, type Level } from './core/quality.ts';
 import { Input } from './core/input.ts';
 import { Physics } from './core/physics.ts';
 import { Proximity, type Key, type PanelView } from './core/proximity.ts';
-import { Sound } from './core/audio.ts';
-import { byId, distanceTo, PLAQUE, SALON, SOFA, START, STATION, TABLE, TREE } from './world/layout.ts';
+import { Sound, type Floor } from './core/audio.ts';
+import { BAY, byId, distanceTo, isOut, PLAQUE, SALON, SAND, SOFA, START, STATION, TABLE, TERRACE, TREE } from './world/layout.ts';
+import { KINDS, Weather, WEATHER_NAMES } from './core/weather.ts';
+import { SlidingDoor } from './world/door.ts';
+import { setDoor } from './cat/nav.ts';
 import { LIGHTS } from './world/lighting-data.ts';
 import { setTaps, shared, SKY_DAY, SKY_NIGHT } from './world/shading.ts';
 import { AnimeEffect } from './world/anime.ts';
@@ -33,7 +36,7 @@ import { CatMind } from './cat/ai.ts';
 import { answer, greet, learn, placeNamed, type Context, type Reply } from './cat/talk.ts';
 import { catName, remember, type CatData } from './cat/memory.ts';
 import { Bubble, type Box } from './ui/bubble.ts';
-import type { Look } from './player/wardrobe.ts';
+import { DEFAULT_LOOK, type Look } from './player/wardrobe.ts';
 import { FollowCamera, type Shot } from './player/camera.ts';
 
 const NOTE = 'IA Google : rien de privé', NOTE_OFF = 'Sans IA : phrases prêtes';
@@ -65,6 +68,8 @@ export class Salon {
   private sound = new Sound();
   private input!: Input;
   private near = new Proximity();
+  readonly weather = new Weather();
+  private door!: SlidingDoor;
   private outside!: Outside; private fire!: Fire; private count!: Countdown;
   cat!: Cat;
   kitchen!: Kitchen;
@@ -108,6 +113,7 @@ export class Salon {
     const [house, pieces, physics] = await Promise.all([loadHouse(a), a.pieces('chat.bin', 2), a.track(6, () => Physics.create(START)), fonts]);
     this.physics = physics;
     this.outside = new Outside(q);
+    this.door = new SlidingDoor(this.outside.pane);
     const glow = glowTexture(), scene = this.scene;
     scene.background = new THREE.Color(0x9db4f0);
     const pm = new THREE.PMREMGenerator(this.renderer);
@@ -119,7 +125,7 @@ export class Salon {
     this.works = new Fireworks(q.sparks, this.outside.flash);
     this.works.onBurst = (pan) => this.sound.boom(pan);
     this.player = new Player();
-    this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, p.x < SALON.x1); };
+    this.player.onStep = () => { const p = this.physics.pos; this.sound.step(this.speed > 2.4, this.floor(p.x, p.z)); };
     const cat = this.cat = new Cat(pieces);
     cat.brain.food = this.store.data.cat.food; cat.brain.water = this.store.data.cat.water; cat.things.fill(cat.brain.food, cat.brain.water);
     cat.brain.onEat = () => this.keep({ food: cat.brain.food, water: cat.brain.water });
@@ -130,9 +136,10 @@ export class Salon {
       stand: (x, z, face) => { this.goal = { x, z, face, t: 1.6 }; },
     });
     const extra = decor();
-    scene.add(house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
+    scene.add(this.door.group, house.group, extra.group, this.tree.group, this.train.group, this.fire.group, this.count.group, this.outside.group, this.works.points, this.player.root, cat.group, this.kitchen.group);
     this.lights(q.shadow);
     const statics = [...house.statics, ...this.tree.statics, ...extra.statics, ...cat.things.statics, ...this.count.group.children as THREE.Mesh[]];
+    this.door.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false; });
     this.capture(statics, q.cube, pm);
     this.compose();
     this.wishes.onChange(() => this.refreshWishes());
@@ -155,7 +162,7 @@ export class Salon {
   /** Le visiteur a choisi son avatar : on l'habille, et on prépare son affichage. */
   async enter(look: Look) {
     await this.wear(look);
-    this.player.root.position.set(this.physics.pos.x, 0, this.physics.pos.z);
+    this.player.root.position.copy(this.physics.pos);
     this.player.update(0.016);
     await this.renderer.compileAsync(this.scene, this.camera.camera).catch(() => {});
     this.composer.render(0.016);
@@ -238,6 +245,8 @@ export class Salon {
     this.input.sensitivity = s.sensitivity;
     this.ui.setQuiet(s.hideTips);
     this.sound.setVolume(s.muted ? 0 : s.volume);
+    this.sound.setMix(s.mix);
+    this.weather.choose(s.weather);
     this.ui.sound(!s.muted && s.volume > 0);
     this.train.running = s.train;
     if (s.wide !== this.camera.wide) this.resize();
@@ -398,11 +407,52 @@ export class Salon {
       const pour = (what: 'food' | 'water') => () => { this.player.gesture('put'); this.sound.pour(what === 'water'); this.cat.pour(what); this.keep({ food: b.food, water: b.water }); if (what === 'food' && b.need.eat > 0.3) setTimeout(() => { if (b.eat()) this.sound.meow(true); }, 900); };
       return { key: `bowls-${b.food <= 0.01}-${b.food < 0.35}-${food}-${water}-${name}-${bag}`, icon: 'bowl', tip: food ? 'La gamelle est bien remplie' : bag ? 'Versez les croquettes' : b.food < 0.35 ? `${b.food <= 0.01 ? 'Gamelle vide' : 'Presque vide'} : voir placard du bas` : 'Il reste assez de croquettes', actions: [...(food || !bag ? [] : [{ key: 'square' as Key, label: 'Verser des croquettes', short: 'Verser', run: pour('food') }]), ...(water ? [] : [{ key: 'triangle' as Key, label: 'Mettre de l’eau', short: 'Eau', run: pour('water') }])] };
     } });
-    n.add({ id: 'bay', name: 'Baie vitrée', distance: (x, z) => Math.hypot(Math.max(0, Math.abs(x) - 4), z - SALON.z0), target: (x) => ({ x, z: SALON.z0 }), panel: () => {
-      const heavy = this.outside.heavy.value > 0.7;
-      return { key: `bay-${heavy}`, icon: 'snow', tip: heavy ? 'Il neige à gros flocons' : 'La forêt sous la neige', actions: [{ key: 'square', label: heavy ? 'Calmer la neige' : 'Neiger plus fort', short: heavy ? 'Calmer' : 'Neiger', run: () => { this.outside.heavy.value = heavy ? 0.55 : 1; } }] };
+    n.add({ id: 'bay', name: 'Baie vitrée', distance: (x, z) => (isOut(z) ? 9 : Math.hypot(Math.max(0, x - 2.4, -4 - x), z - SALON.z0)), target: (x) => ({ x, z: SALON.z0 }), panel: () => {
+      const { kind, auto } = this.weather;
+      return { key: `bay-${kind}-${auto}`, icon: 'snow', tip: `Dehors : ${WEATHER_NAMES[kind].toLowerCase()}${auto ? '' : ', choisi par vous'}`, actions: [{ key: 'square', label: 'Changer le temps', short: 'Météo', run: () => { this.store.set({ weather: KINDS[(KINDS.indexOf(kind) + 1) % KINDS.length] }); } }, ...(auto ? [] : [{ key: 'triangle' as Key, label: 'Météo automatique', short: 'Auto', run: () => this.store.set({ weather: 'auto' }) }])] };
+    } });
+    const dx = (BAY.doorX0 + BAY.doorX1) / 2;
+    n.add({ id: 'door', name: 'Porte du jardin', open: 1.35, bonus: 0.4, distance: (x, z) => Math.hypot(Math.max(0, Math.abs(x - dx) - 0.55), z - SALON.z0 + 0.1), target: at(dx, SALON.z0 - 0.1), panel: () => {
+      const open = this.door.want, out = isOut(this.physics.pos.z), suit = !!this.store.data.look?.suit, warm = out ? false : !suit;
+      return { key: `door-${open}-${out}-${suit}`, icon: open ? 'snow' : 'box', tip: !open ? (out ? 'Au chaud, c’est par ici' : 'La porte du jardin') : warm ? 'Il fait froid : tenue chaude ?' : out ? 'Le salon est ouvert' : 'Le jardin est ouvert', actions: [
+        { key: 'square', label: open ? 'Fermer la porte' : 'Ouvrir la porte', short: open ? 'Fermer' : 'Ouvrir', run: () => this.slide(!open) },
+        ...(out ? [] : [{ key: 'triangle' as Key, label: suit ? 'Remettre la tenue de salon' : 'Mettre la tenue chaude', short: suit ? 'Salon' : 'Chaud', run: () => { const l = this.store.data.look ?? DEFAULT_LOOK; this.store.set({ look: { ...l, suit: !suit } }); this.sound.paper(); this.ui.toast(suit ? 'Tenue de salon remise' : 'Bien au chaud !'); } }])] };
     } });
   }
+  /** ouvre ou ferme la porte du jardin, sauf si quelqu'un est dans le passage */
+  private slide(open: boolean) {
+    const inWay = (q: { x: number; z: number }, r: number) => q.x > BAY.doorX0 - r && q.x < BAY.doorX1 + r && Math.abs(q.z - SALON.z0 + 0.1) < 0.1 + r;
+    if (!open && (inWay(this.physics.pos, 0.3) || inWay(this.cat.brain, 0.25))) { this.ui.toast(inWay(this.physics.pos, 0.3) ? 'Avancez un peu pour la fermer' : 'Le chat est dans le passage', 'warn'); return; }
+    this.outside.details();
+    this.door.want = open;
+    this.sound.slide(open);
+    // fermée : le chat ne passe plus dès maintenant ; ouverte : il attend qu'elle ait fini
+    if (!open) setDoor(false);
+  }
+  private floor(x: number, z: number): Floor {
+    if (!isOut(z)) return x < SALON.x1 ? 'tapis' : 'carrelage';
+    if (x > TERRACE.x0 && x < TERRACE.x1 && z > TERRACE.z0) return shared.uCover.value > 0.75 ? 'neige' : 'bois';
+    if (x > SAND.x0 && x < SAND.x1 && z > SAND.z0 && z < SAND.z1) return 'sable';
+    return shared.uCover.value > 0.45 ? 'neige' : 'herbe';
+  }
+  private outdoors(dt: number, now: number, fin: FinaleState) {
+    const w = this.weather, p = this.physics.pos, c = this.cat.brain, out = isOut(p.z);
+    w.update(dt);
+    // le final se joue par ciel dégagé, avec quelques flocons
+    this.clear += ((fin.running ? 1 : 0) - this.clear) * Math.min(1, dt * 1.5);
+    const k = 1 - this.clear;
+    shared.uCover.value = w.cover; shared.uWet.value = w.wet; shared.uSun.value = w.sun * k; shared.uGrey.value = w.grey * k; shared.uRain.value = w.rain * k;
+    this.outside.heavy.value = Math.max(w.flakes * 0.85, this.clear * 0.45);
+    if (this.door.update(dt)) { this.physics.setDoor(this.door.open); if (this.door.open === 1) setDoor(true); }
+    if (!this.outside.detailed && p.z < -2.6 && p.x > 0) this.outside.details();
+    const d = new Date(now), evening = d.getDate() % 2 === 0 || d.getMonth() === 11 && d.getDate() > 23 || d.getMonth() === 0 && d.getDate() < 3 ? 1 : 0;
+    this.outside.update(evening);
+    this.player.shade = this.outside.shadeAt(p.x, p.z);
+    this.outside.figures([{ x: p.x, z: p.z, w: 0.44, h: 1.65 }, { x: c.x, z: c.z, w: 0.22, h: 0.42 }]);
+    this.sound.weather(dt, { out: isOut(this.camera.camera.position.z), open: this.door.open, rain: w.rain * k, blow: Math.max(w.flakes, w.grey) });
+    return out;
+  }
+  private clear = 0;
   /* ---------------------------------------------------------------- chat */
   /** note quelque chose dans la mémoire du chat */
   private keep(p: Partial<CatData>) { this.store.set({ cat: { ...this.store.data.cat, ...p } }); }
@@ -574,6 +624,7 @@ export class Salon {
     const ft = this.replay !== null ? (now - this.replay) / 1000 : (now - this.target) / 1000;
     const fin = finaleAt(ft), day = seasonDay(now, this.target);
     this.finale(ft, fin);
+    this.outdoors(dt, now, fin);
     const year = String(new Date(this.target).getFullYear());
     this.count.update(dt, s, seasonProgress(now, this.target), over, year, 0.35 + 0.65 * fin.room);
     this.ui.mini(s, over, this.store.data.mini);
@@ -589,7 +640,7 @@ export class Salon {
     // dehors, il fait le temps de l'appareil ; le final se joue toujours de nuit
     const sun = fin.running ? 0 : sunlight(new Date(now));
     shared.uDay.value += (sun - shared.uDay.value) * Math.min(1, dt * 1.2);
-    shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar(0.4 + 0.6 * fin.room).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
+    shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar((0.4 + 0.6 * fin.room) * (1 - shared.uGrey.value * 0.14 + shared.uSun.value * 0.12)).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
     const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
@@ -597,7 +648,7 @@ export class Salon {
     this.showStore(shot !== null && shot === this.kitchen.view);
     document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
     this.camera.update(dt, p, this.physics);
-    this.player.root.visible = this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, 1.3, p.z)) > (this.cinema === 'on' && shot ? 2.6 : 0.62);
+    this.player.root.visible = this.camera.camera.position.distanceTo(new THREE.Vector3(p.x, p.y + 1.3, p.z)) > (this.cinema === 'on' && shot ? 2.6 : 0.62);
     this.proximity(dt, t);
     // sons
     const cam = this.camera.camera.position, r = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.camera.quaternion);
@@ -674,7 +725,7 @@ export class Salon {
     }
     if (this.mode === 'seated') pose = 'sit';
     pl.setPose(pose, speed);
-    pl.root.position.set(p.x, 0, p.z);
+    pl.root.position.set(p.x, p.y, p.z);
     pl.update(dt);
   }
   private framed = '';

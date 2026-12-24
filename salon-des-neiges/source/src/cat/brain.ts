@@ -1,6 +1,6 @@
 /** Journée du chat : envies, déplacements, attention au joueur. Sans 3D, donc vérifiable. */
 import { byId } from '../world/layout.ts';
-import { nearest, path, type Point } from './nav.ts';
+import { doorIsOpen, nearest, path, type Point } from './nav.ts';
 import type { CatPose } from './model.ts';
 
 export type Doing = 'rest' | 'groom' | 'sleep' | 'eat' | 'drink' | 'litter' | 'stretch' | 'beg' | 'wait';
@@ -17,6 +17,9 @@ const PLACES: Spot[] = [
   { x: -0.75, z: 1.5, face: 0.6 }, { x: -4.75, z: 0.6, face: -Math.PI / 2 }, { x: -4.7, z: 1.5, face: -Math.PI / 2 }, { x: -1.35, z: -0.5, face: 2.4 }, { x: 0.8, z: -4.3, face: Math.PI }, { x: 3.2, z: -4.4, face: Math.PI },
   { x: 2.3, z: -1.7, face: 1.2 }, { x: 1.4, z: 3.9, face: Math.PI }, { x: 3.4, z: 1.4, face: -1.4 }, { x: 7.1, z: 3.6, face: -1.6 }, { x: -2.2, z: 3.4, face: 2.6 },
 ];
+/** dehors, quand la porte est ouverte : il regarde la neige, puis revient au chaud */
+const YARD: Spot[] = [{ x: 3.2, z: -6.4, face: Math.PI }, { x: -1.4, z: -7.2, face: Math.PI }, { x: 0.6, z: -9.6, face: 2.6 }, { x: 4.6, z: -9.2, face: 1.2 }, { x: -3.6, z: -10.4, face: -2.4 }];
+const KNOCK: Spot = { x: 3.35, z: -5.7, face: 0 };
 /** où il conduit le joueur */
 export const GUIDE = { sapin: { x: -1.75, z: -0.45, face: -2.4 }, train: { x: -1.6, z: -0.9, face: -2 }, cheminee: { x: -4.7, z: 0.4, face: -1.57 }, canape: { x: -3.0, z: 2.75, face: 2.4 }, table: { x: -3.6, z: 2.4, face: Math.PI }, baie: { x: 0.8, z: -4.3, face: Math.PI }, cuisine: { x: 6.9, z: 0.2, face: 1.4 }, porte: { x: 0.9, z: 4.3, face: 0 }, gamelle: { x: 6.7, z: -0.1, face: 2.4 } } as const;
 export type Place = keyof typeof GUIDE;
@@ -48,6 +51,7 @@ export class Brain {
   private tries = 0;
   private rnd: () => number;
   private follow = false;
+  private gate = doorIsOpen();
   constructor(rnd: () => number = Math.random) { this.rnd = rnd; }
 
   /** se lève et va faire quelque chose ; faux s'il n'y a pas de chemin */
@@ -69,11 +73,16 @@ export class Brain {
       else if (k === 'drink' && this.water <= 0) { n.drink = 0.3; }
       else if (this.go({ doing: k, spot: SPOTS[k], time: k === 'sleep' ? 45 : k === 'litter' ? 8 : 9 })) return;
     }
-    for (let i = 0; i < 4; i++) {
-      const at = Math.floor(this.rnd() * PLACES.length);
-      if (at === this.last || Math.hypot(PLACES[at].x - this.player.x, PLACES[at].z - this.player.z) < 0.7) continue;
+    // dehors et porte fermée : il se met devant la vitre et appelle, sinon il reste dans la neige
+    const out = this.outside, open = doorIsOpen();
+    if (out && !open && this.rnd() < 0.5 && this.go({ doing: 'beg', spot: KNOCK, time: 8 })) return;
+    // porte ouverte : une fois sur quatre, il sort ; dehors, il rentre après une ou deux visites
+    const garden = open ? (out ? this.rnd() < 0.45 : this.rnd() < 0.25) : out, list = garden ? YARD : PLACES, shift = garden ? 100 : 0;
+    for (let i = 0; i < 6; i++) {
+      const n = Math.floor(this.rnd() * list.length), at = n + shift;
+      if (at === this.last || Math.hypot(list[n].x - this.player.x, list[n].z - this.player.z) < 0.7) continue;
       const u = this.rnd();
-      if (this.go({ doing: u < 0.4 ? 'groom' : 'rest', spot: PLACES[at], time: 9 + this.rnd() * 12 })) { this.last = at; return; }
+      if (this.go({ doing: u < 0.4 ? 'groom' : 'rest', spot: list[n], time: 9 + this.rnd() * 12 })) { this.last = at; return; }
     }
     this.task = { doing: 'rest', spot: { x: this.x, z: this.z, face: this.heading }, time: 5 }; this.arrived = true;
   }
@@ -85,6 +94,8 @@ export class Brain {
   guide(to: Place) { return this.go({ doing: 'wait', spot: GUIDE[to], time: 25, trot: true, asked: true }); }
   eat() { return this.food > 0 && this.go({ doing: 'eat', spot: SPOTS.eat, time: 9, trot: true, asked: true }); }
   wake() { if (this.arrived && this.doing === 'sleep') { this.need.sleep = Math.min(this.need.sleep, 0.3); this.task = { doing: 'rest', spot: { x: this.x, z: this.z, face: this.heading }, time: 12 }; } }
+  /** dans le jardin ? */
+  get outside() { return this.z < -5.12; }
   get asleep() { return this.arrived && this.task.doing === 'sleep'; }
   get busyWalking() { return !this.arrived && !!this.task.asked; }
 
@@ -93,6 +104,8 @@ export class Brain {
     const n = this.need, d = Math.hypot(player.x - this.x, player.z - this.z), to = Math.atan2(player.x - this.x, player.z - this.z), t = this.task;
     n.eat = Math.min(1, n.eat + dt / 260); n.drink = Math.min(1, n.drink + dt / 230); n.litter = Math.min(1, n.litter + dt / 420); n.sleep = Math.min(1, n.sleep + dt / 330);
     this.speed = 0;
+    // la porte du jardin vient de se fermer : le chemin prévu passe peut-être par là
+    if (doorIsOpen() !== this.gate) { this.gate = doorIsOpen(); if (!this.gate && !this.arrived && !this.go(t)) this.choose(); }
     if (!this.arrived) {
       // on lui parle : il s'arrête, sauf s'il rend service
       if ((this.attention && !t.asked) || (this.listening && !this.follow)) { this.turn(to, dt); this.pose = 'sit'; this.doing = 'rest'; return; }

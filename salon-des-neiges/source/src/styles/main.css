@@ -130,6 +130,7 @@ body.cinema #tip { visibility: hidden; }
 .field { display: grid; gap: 4px; margin-top: 10px; } .field > span { font-size: 15px; font-weight: 600; }
 .seg { display: flex; border: 1.5px solid var(--trait); border-radius: 12px; overflow: hidden; }
 .seg button { flex: 1; min-height: 44px; border: 0; background: none; font-size: 15px; font-weight: 600; cursor: pointer; padding: 0 2px; } .seg button + button { border-left: 1.5px solid var(--trait); }
+.mix { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
 .seg button[aria-pressed='true'] { background: var(--encre); color: var(--blanc); }
 input[type='range'] { width: 100%; height: 36px; margin: 0; accent-color: var(--bleu); }
 input[type='datetime-local'] { width: 100%; min-height: 46px; padding: 0 10px; border: 1.5px solid var(--trait); border-radius: 12px; background: var(--fond); font-size: 16px; }
