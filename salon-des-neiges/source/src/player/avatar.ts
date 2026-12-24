@@ -9,6 +9,9 @@ import { faceOf, SHOES, SKINS, worn, type Gender, type Look } from './wardrobe.t
 export type Pose = 'idle' | 'walk' | 'run' | 'sit';
 export type Gesture = 'pick' | 'put' | 'drink' | 'stroke';
 const POSES = ['idle', 'walk', 'run', 'sit'] as const;
+/** poses des photos */
+export const STANCES = ['libre', 'coucou', 'joie', 'hanches', 'coeur', 'bras', 'penser'] as const;
+export type Stance = (typeof STANCES)[number];
 const GESTURES: Record<Gesture, { rate: number; time?: number }> = { pick: { rate: 1.5 }, put: { rate: 1.5 }, drink: { rate: 0.45 }, stroke: { rate: 1, time: 4 } };
 const ARMS = /^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/;
 const HEIGHT = { femme: 1.6, homme: 1.67 };
@@ -49,6 +52,8 @@ export class Body {
   private playing = 0;
   /** pousse une boule de neige : penché en avant */
   pushing = false;
+  stance: Stance = 'libre';
+  private posed: Stance = 'libre'; private firm = 0;
   private stoop = 0;
   /** gestes spontanés, regard et inclinaison */
   readonly moods = new Moods();
@@ -160,7 +165,7 @@ export class Body {
   /** yeux : ouverts, mi-clos, fermés ; et le sourire quand on boit ou qu'on caresse le chat */
   private expression(dt: number) {
     if ((this.blink -= dt) < -0.2) this.blink = Math.random() < 0.18 ? 0.12 : 2.2 + Math.random() * 3.2;
-    const t = -this.blink, u = 1 - this.left / this.length, glad = (this.act === 'stroke' && u > 0.15) || (this.act === 'drink' && u > 0.42) || (this.life > 0.5 && !this.act && ['admirer', 'chat', 'neige', 'chauffer'].includes(this.habit));
+    const t = -this.blink, u = 1 - this.left / this.length, glad = (this.act === 'stroke' && u > 0.15) || (this.act === 'drink' && u > 0.42) || this.firm > 0.5 || (this.life > 0.5 && !this.act && ['admirer', 'chat', 'neige', 'chauffer'].includes(this.habit));
     const shut = this.life > 0.5 && (this.habit === 'bailler' || (this.habit === 'etirer' && this.moods.u > 0.25 && this.moods.u < 0.7));
     const n = shut ? 2 : glad ? 3 : t < 0 ? 0 : t < 0.045 || t > 0.14 ? 1 : 2;
     this.face?.offset.set((n % 2) * 0.5, n > 1 ? 0.5 : 0);
@@ -233,10 +238,25 @@ export class Body {
     if (!this.kept.some(([o]) => o === b)) this.kept.push([b, b.quaternion.clone()]);
     b.quaternion.premultiply(w.clone().invert().multiply(q).multiply(w)); b.updateMatrixWorld(true);
   }
+  /** tient la pose de la photo, en respirant */
+  private strike(dt: number, t: number) {
+    const on = this.stance !== 'libre' && this.pose === 'idle' && !this.carrying && !this.holding && !this.act;
+    const same = this.posed === this.stance; this.firm += ((on && same ? 1 : 0) - this.firm) * (1 - Math.exp(-dt * 8)); if (!same && this.firm < 0.06 && on) this.posed = this.stance;
+    const w = this.firm, H = this.height, p = this.posed; if (w < 0.004) return;
+    const hand = (s: 'l' | 'r', x: number, y: number, z: number, follow = 1) => this.reach(s, this.root.localToWorld(new THREE.Vector3(x * H, y * H, z * H)), w, follow), air = Math.sin(t) * 0.004;
+    const up = (s: 'l' | 'r', a: number) => { const d = s === 'l' ? 1 : -1; this.bend(`clavicle_${s}`, 0, 0, 1, d * 0.24 * w); this.reach(s, this.spot(`upperarm_${s}`).add(this.dir(d * Math.cos(a) * 0.29 * H, Math.sin(a) * 0.29 * H, 0.04 * H)), w, 1); };
+    const hip = (s: 'l' | 'r') => { const d = s === 'l' ? 1 : -1; this.reach(s, this.root.localToWorld(new THREE.Vector3(d * 0.118 * H, 0.6 * H, 0.03 * H)), w, 1, 1.2 * d * w); };
+    if (p === 'coucou') { hand('r', -0.2 - Math.sin(t * 4.5) * 0.028, 0.9, 0.09); this.bend('head', 0, 0, 1, -0.09 * w); this.bend('spine_01', 0, 0, 1, -0.03 * w); }
+    else if (p === 'joie') { up('l', 1.02 + air * 6); up('r', 1.02 + air * 6); this.bend('spine_03', 1, 0, 0, -0.08 * w); this.bend('head', 1, 0, 0, -0.08 * w); }
+    else if (p === 'hanches') { hip('l'); hip('r'); this.bend('spine_03', 1, 0, 0, -0.05 * w); this.bend('head', 0, 0, 1, 0.05 * w); }
+    else if (p === 'coeur') { hand('l', 0.024, 0.71 + air, 0.165); hand('r', -0.024, 0.7 + air, 0.172); this.bend('head', 0, 0, 1, 0.12 * w); }
+    else if (p === 'bras') { hand('l', -0.075, 0.665 + air, 0.15); hand('r', 0.08, 0.64 + air, 0.17); this.bend('spine_03', 1, 0, 0, -0.04 * w); }
+    else if (p === 'penser') { hand('l', -0.06, 0.62, 0.165); this.bend('head', 0, 0, 1, -0.11 * w); this.reach('r', this.spot('head').add(this.dir(-0.03, -0.115, 0.135)), w, 1); }
+  }
   /** respiration, regard, inclinaison, puis le geste spontané du moment */
   private alive(dt: number) {
     const m = this.moods, still = this.pose === 'idle' && !this.act && this.transit <= 0 && !this.carrying && !this.holding && !this.keys;
-    m.update(dt, { ...this.sense, calm: this.sense.calm && still });
+    m.update(dt, { ...this.sense, calm: this.sense.calm && still && this.stance === 'libre' });
     if (m.now) this.habit = m.now;
     const { smoothstep: S, clamp } = THREE.MathUtils, goal = m.now ? S(m.u, 0, 0.16) * (1 - S(m.u, 0.82, 1)) : 0;
     // un geste interrompu s'efface en douceur
@@ -260,6 +280,7 @@ export class Body {
     const g = 1 - Math.exp(-dt * 4.5); this.eye.yaw += (yaw - this.eye.yaw) * g; this.eye.pitch += (pitch - this.eye.pitch) * g;
     this.bend('spine_03', 0, 1, 0, this.eye.yaw * 0.16);
     for (const [b, q] of [['neck_01', 0.34], ['head', 0.5]] as const) { this.bend(b, 0, 1, 0, this.eye.yaw * q); this.bend(b, Math.cos(this.eye.yaw), 0, -Math.sin(this.eye.yaw), this.eye.pitch * q); }
+    this.strike(dt, t);
     if (!w) return;
     const at = (x: number, y: number, z: number) => this.root.localToWorld(new THREE.Vector3(x * H, y * H, z * H)), hand = (s: 'l' | 'r', x: number, y: number, z: number, follow = 1, q = w) => this.reach(s, at(x, y, z), q, follow);
     if (h === 'etirer') {
@@ -302,7 +323,7 @@ export class Body {
   /** défait les ajustements de l'image précédente avant de rejouer l'animation */
   private restore() { for (const [b, q] of this.kept) b.quaternion.copy(q); this.kept.length = 0; }
   /** Amène une main à un point du monde : épaule et coude pivotent. La main garde son orientation, ou suit l'avant-bras (follow = 1). */
-  reach(side: 'l' | 'r', to: THREE.Vector3, weight: number, follow = 0) {
+  reach(side: 'l' | 'r', to: THREE.Vector3, weight: number, follow = 0, elbow = 0) {
     if (weight <= 0.001) return;
     const [up, low, hand] = ['upperarm', 'lowerarm', 'hand'].map((b) => this.bones.get(`${b}_${side}`)!);
     for (const b of [up, low, hand]) if (!this.kept.some(([o]) => o === b)) this.kept.push([b, b.quaternion.clone()]);
@@ -316,6 +337,8 @@ export class Body {
     if (axis.lengthSq() < 1e-8) axis.copy(this.dir(1, 0, 0)); else axis.normalize();
     turn(low, new THREE.Quaternion().setFromAxisAngle(axis, want - now));
     turn(up, new THREE.Quaternion().setFromUnitVectors(P(hand).sub(a).normalize(), t.clone().sub(a).normalize()));
+    // coude écarté : le bras tourne autour de la ligne épaule-main
+    if (elbow) turn(up, new THREE.Quaternion().setFromAxisAngle(P(hand).sub(a).normalize(), elbow));
     const p = Q(hand.parent!), loose = hand.quaternion.clone();
     hand.quaternion.copy(p.invert().multiply(palm)); if (follow) hand.quaternion.slerp(loose, follow);
     hand.updateMatrixWorld(true);

@@ -60,6 +60,10 @@ Pour le décorer : la carotte est dans le frigo, les boutons, l'écharpe et le c
 
 Vos pas, ceux du chat et la boule laissent des traces dans la neige et le sable : elles s'effacent en 6 secondes. Près du carré de sable ou du carré de neige (quatre piquets de couleur), touchez **Dessin** : la vue passe au-dessus et le doigt creuse. Le premier bouton change l'épaisseur, **Gomme** rebouche, **Effacer** vide le carré, **Garder** enregistre. Les dessins restent sur votre appareil.
 
+## Les photos
+
+Touchez l'appareil photo, à droite. Un doigt tourne autour du personnage, deux doigts zooment et déplacent le cadre (à l'ordinateur : molette, et Maj pour déplacer). Choisissez un filtre (**Anime net**, **Fête**, **Neige**), une pose, et le format **9:16** ou **16:9**. Le bouton rose prend la photo, sans aucun bouton dessus ; ensuite **Partager** ou **Télécharger**. Taille : 1920 × 1080, ou 3840 × 2160 (**4K**) si l'appareil est assez puissant. Les photos ne sont envoyées nulle part sans vous.
+
 ## Voir le final sans attendre minuit
 
 Ajoutez `?test=1` à la fin de l'adresse :

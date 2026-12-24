@@ -98,6 +98,22 @@ body.cinema #tip { visibility: hidden; }
 #draw .bar2 { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 9px calc(8px + var(--sr)) calc(9px + var(--sb)) calc(8px + var(--sl)); background: var(--blanc); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 26px rgba(20, 24, 58, .2); }
 #draw .bar2 button { padding: 0 11px; font-size: 15px; } #draw .bar2 button:first-child { min-width: 72px; } #draw .bar2 .main { background: var(--rose); border-color: var(--rose); color: #fff; }
 .drawing #touch, .drawing #keys, .drawing #todo, .drawing #hand { display: none; } .drawing .panel, .drawing .tools { z-index: 2; }
+/* --------------------------------------------------------------- photo */
+#btn-photo { position: absolute; top: calc(var(--bord) + var(--st) + 98px); right: calc(var(--bord) + var(--sr)); } @media (orientation: landscape) { #btn-photo { top: calc(var(--bord) + var(--st) + 54px); } }
+.drawing #btn-photo, .piano #btn-photo, .cinema #btn-photo, .typing #btn-photo, .fitting #btn-photo { display: none; }
+.photo #hud > :not(#photo):not(#tip) { display: none !important; }
+#photo { position: absolute; inset: 0; overflow: hidden; } #photo .field { position: absolute; inset: 0; touch-action: none; cursor: grab; } #photo .field:active { cursor: grabbing; }
+#photo .frame { position: absolute; border-radius: 10px; box-shadow: 0 0 0 2px #fff, 0 0 0 200vmax rgba(20, 24, 58, .62); pointer-events: none; } #photo .frame::after { content: ''; position: absolute; inset: 0; border-radius: 10px; background: #fff; opacity: 0; } #photo .frame.flash::after { animation: flash .42s; } @keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+#photo .close { position: absolute; top: calc(var(--bord) + var(--st)); left: calc(var(--bord) + var(--sl)); z-index: 1; }
+#photo .side { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px calc(10px + var(--sr)) calc(12px + var(--sb)) calc(10px + var(--sl)); display: grid; gap: 8px; }
+#photo .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } #photo .chips::-webkit-scrollbar { display: none; }
+#photo .chips button { flex: none; min-height: 44px; padding: 0 15px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, .92); font-size: 15px; font-weight: 650; cursor: pointer; } #photo .chips [aria-pressed='true'] { background: var(--bleu); color: #fff; }
+#photo .side .row { display: flex; align-items: center; justify-content: center; gap: 34px; } #photo .round { width: 52px; height: 52px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); font-size: 14px; font-weight: 750; cursor: pointer; }
+#photo .snap { width: 72px; height: 72px; border: 5px solid #fff; border-radius: 50%; background: var(--rose); box-shadow: 0 4px 18px rgba(20, 24, 58, .35); cursor: pointer; } #photo .snap:active { transform: scale(.94); } #photo .snap:disabled { opacity: .5; }
+#photo .result { position: absolute; inset: 0; z-index: 2; padding: calc(16px + var(--st)) 16px calc(16px + var(--sb)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(20, 24, 58, .82); } #photo .result[hidden] { display: none; }
+#photo .result img { min-height: 0; max-width: 100%; max-height: calc(100% - 66px); border: 6px solid #fff; border-radius: 12px; } #photo .result .row { display: flex; gap: 8px; }
+#photo .result .row > * { min-height: 48px; padding: 0 16px; display: grid; place-items: center; border: 0; border-radius: 14px; background: #fff; color: var(--encre); font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; } #photo .result .row .main { background: var(--bleu); color: #fff; }
+@media (orientation: landscape) { #photo .side { left: auto; top: 0; width: 262px; align-content: center; padding-top: 10px; } #photo .chips { flex-wrap: wrap; overflow: visible; } #photo .chips button { min-height: 40px; padding: 0 12px; font-size: 14px; } #photo .side .row { gap: 22px; } #photo .snap { width: 62px; height: 62px; } }
 /* -------------------------------------------------------- mes musiques */
 .music .now { font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music .time { display: flex; align-items: center; gap: 10px; } .music .time input { flex: 1; min-width: 0; height: 32px; } .music .time small { color: var(--encre-2); font-variant-numeric: tabular-nums; }

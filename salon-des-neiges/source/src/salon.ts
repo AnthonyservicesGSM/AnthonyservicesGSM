@@ -44,6 +44,8 @@ import { ears, Jukebox, speaker } from './music/jukebox.ts';
 import { Marks, type Pad, PADS } from './snow/marks.ts';
 import { Snowman } from './snow/snowman.ts';
 import { Drawing } from './ui/draw.ts';
+import { PhotoMode } from './ui/photo.ts';
+import { LookEffect } from './world/look.ts';
 import { PianoKeys } from './ui/keys.ts';
 import { musicPanel } from './ui/music-panel.ts';
 
@@ -86,6 +88,8 @@ export class Salon {
   readonly piano = new Piano();
   readonly marks = new Marks();
   private drawing!: Drawing;
+  photo!: PhotoMode;
+  private look = new LookEffect();
   readonly keys = new PianoKeys();
   readonly jukebox = new Jukebox(() => this.sound.engine);
   private voice: PianoVoice | null = null;
@@ -253,7 +257,7 @@ export class Salon {
     this.composer.addPass(new RenderPass(this.scene, cam));
     this.composer.addPass(new EffectPass(cam, this.ink,
       new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.12, luminanceSmoothing: 0.25, intensity: 0.55, radius: 0.7, levels: q.bloomLevels }),
-      new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })));
+      new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), this.look));
   }
   private ink = new AnimeEffect();
   private resize() {
@@ -265,6 +269,7 @@ export class Salon {
     this.camera.resize(w, h);
     this.ink.lens(this.store.data.wide ? 0.13 : 0);
     this.ink.size(this.camera.camera.fov, h * ratio, ratio);
+    if (this.photo?.open) this.photo.draw();
   }
 
   /* ----------------------------------------------------------- réglages */
@@ -347,6 +352,9 @@ export class Salon {
     k.onMove = (a, b) => setTimeout(() => this.strike()?.warm(a, b), 30);
     k.onLeave = () => this.stand(); k.onMusic = () => this.music();
     const d = (this.drawing = new Drawing(this.camera.camera));
+    const ph = (this.photo = new PhotoMode(this.camera)); ph.onChange = () => this.lens(); ph.onLeave = () => this.offPhoto(); ph.onTrouble = (t) => this.ui.toast(t, 'warn'); ph.shoot = (w, h) => this.develop(w, h);
+    ph.roomy = () => this.level !== 'leger' && this.renderer.capabilities.maxTextureSize >= 4096 && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) >= 4;
+    document.querySelector('#btn-photo')!.addEventListener('click', () => this.snapshot());
     d.onLeave = () => this.undraw(); d.onRub = (snow) => this.sound.rub(snow);
     d.onErase = (yes) => this.ui.confirm('Effacer le dessin ?', 'Le carré redeviendra tout lisse.', 'Effacer', yes);
     d.onSaved = (ok) => this.ui.toast(ok ? 'Dessin gardé sur cet appareil' : 'Mémoire pleine : gardé cette visite', ok ? 'check' : 'warn');
@@ -399,6 +407,7 @@ export class Salon {
   private press(k: Key) {
     if (this.cinema === 'on' && this.camera.fixed && (k === 'circle' || k === 'cross')) { this.cinema = 'skipped'; return; }
     if (this.mode === 'seated' && k === 'circle' && !this.ui.busy) { this.stand(); return; }
+    if (this.photo.open) { if (k === 'circle') this.photo.back(); return; }
     if (this.drawing.board && !this.ui.busy) { if (k === 'circle') this.undraw(); return; }
     if (this.kitchen.view && k === 'circle' && !this.ui.busy) { this.kitchen.view = null; this.kitchen.close(); return; }
     if (this.ui.press(k)) return;
@@ -512,6 +521,44 @@ export class Salon {
   }
   private paw = 1;
   private draw(pad: Pad) { this.near.dismiss(); this.ui.hide(); this.hideCat(); this.drawing.show(this.marks.boards[pad]); }
+  /* --------------------------------------------------------------- photo */
+  private snapshot() {
+    if (this.mode !== 'free' && this.mode !== 'seated' || this.cinema === 'on' && this.camera.fixed || this.ui.busy) return;
+    this.sound.unlock(); this.near.dismiss(); this.ui.hide(); this.hideCat(); this.goal = null; this.reachCat = 0; this.kitchen.view = null; this.close = false;
+    // de face : la caméra se place devant le personnage
+    this.photo.start(this.player.heading);
+  }
+  private offPhoto() { this.photo.stop(); if (this.player.body) this.player.body.stance = 'libre'; }
+  /** cadre, optique et filtre de l'aperçu */
+  private lens() {
+    const p = this.photo, f = p.frame, c = this.camera.camera;
+    if (!p.open) { this.camera.pan(null); this.look.use('aucun'); this.resize(); return; }
+    c.fov = innerWidth > innerHeight ? 46 : 56; c.updateProjectionMatrix();
+    const q = PROFILES[this.level], ratio = Math.min(devicePixelRatio || 1, q.dpr) * this.gov.scale;
+    this.ink.lens(0); this.ink.size(c.fov, innerHeight * ratio, ratio);
+    this.camera.pan({ x: f.x + f.w / 2 - innerWidth / 2, y: f.y + f.h / 2 - innerHeight / 2 });
+    this.look.use(p.filter, f.w / f.h, f.x / innerWidth, 1 - (f.y + f.h) / innerHeight, f.w / innerWidth, f.h / innerHeight);
+  }
+  /** calcule la photo à sa vraie taille, sans interface ; la très grande par morceaux, pour ménager la mémoire */
+  private async develop(W: number, H: number) {
+    const p = this.photo, f = p.frame, c = this.camera.camera, r = this.renderer, view = c.view ? { ...c.view } : null, out = document.createElement('canvas'), g = (out.width = W, out.height = H, out.getContext('2d')!), k = W / f.w;
+    const n = W * H > 3e6 ? 2 : 1, edge = n > 1 ? 224 : 0, tw = W / n, th = H / n, ow = tw + edge * 2, oh = th + edge * 2, ox = view?.offsetX ?? 0, oy = view?.offsetY ?? 0;
+    try {
+      r.setPixelRatio(1); this.composer.setSize(ow, oh, false); this.ink.size(c.fov, innerHeight * k, Math.max(1, k * 0.8));
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x = i * tw - edge, y = j * th - edge;
+        c.setViewOffset(innerWidth, innerHeight, f.x + ox + x / k, f.y + oy + y / k, ow / k, oh / k);
+        this.look.use(p.filter, W / H, -x / ow, 1 - (H - y) / oh, W / ow, H / oh);
+        this.composer.render(0.0001);
+        g.drawImage(r.domElement, edge, edge, tw, th, i * tw, j * th, tw, th);
+      }
+    } finally {
+      if (view) c.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX, view.offsetY, view.width, view.height); else c.clearViewOffset();
+      this.resize(); this.composer.render(0.0001);
+    }
+    this.sound.shutter();
+    const b = await new Promise<Blob | null>((ok) => out.toBlob(ok, 'image/jpeg', 0.93)); out.width = out.height = 1; if (!b) throw new Error('image vide'); return b;
+  }
   private undraw() { this.drawing.hide(); this.near.dismiss(); }
   private outdoors(dt: number, now: number, fin: FinaleState) {
     const w = this.weather, p = this.physics.pos, c = this.cat.brain, out = isOut(p.z);
@@ -731,8 +778,9 @@ export class Salon {
     shared.uDay.value += (sun - shared.uDay.value) * Math.min(1, dt * 1.2);
     shared.uSky.value.copy(SKY_NIGHT).lerp(SKY_DAY, shared.uDay.value).multiplyScalar((0.4 + 0.6 * fin.room) * (1 - shared.uGrey.value * 0.14 + shared.uSun.value * 0.12)).add(new THREE.Color(fl.r * 1.5, fl.g * 1.5, fl.b * 1.5));
     // plans de caméra
+    if (this.photo.open) this.photo.update(p, this.physics);
     this.intro = Math.hypot(this.input.move.x, this.input.move.y) > 0.05 ? 0 : this.intro - dt;
-    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.chat ? this.chat : this.drawing.board ? this.drawing.shot() : this.keys.open ? SHOTS.piano : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
+    const shot: Shot | null = this.cinema === 'on' && fin.running ? (ft < 11.5 ? SHOTS.tree : ft < 34 ? SHOTS.bay : null) : this.mirror ? this.mirror : this.writing && this.near.current?.id === 'table' ? SHOTS.table : this.close ? SHOTS.clock : this.photo.open ? this.photo.shot : this.chat ? this.chat : this.drawing.board ? this.drawing.shot() : this.keys.open ? SHOTS.piano : this.kitchen.view ? this.kitchen.view : this.intro > 0 ? SHOTS.intro : null;
     this.camera.setShot(shot);
     this.showStore(shot !== null && shot === this.kitchen.view);
     document.body.classList.toggle('cinema', this.cinema === 'on' && shot !== null);
@@ -750,7 +798,7 @@ export class Salon {
 
   private finale(ft: number, f: FinaleState) {
     const cross = (at: number) => this.lastT < at && ft >= at && ft - this.lastT < 5;
-    if (cross(0)) { this.cinema = 'on'; if (this.mode === 'free') this.close = false; if (this.drawing.board) this.undraw(); if (this.ui.shown && !this.ui.busy) this.ui.hide(); }
+    if (cross(0)) { this.cinema = 'on'; if (this.mode === 'free') this.close = false; if (this.drawing.board) this.undraw(); if (this.photo.open) this.offPhoto(); if (this.ui.shown && !this.ui.busy) this.ui.hide(); }
     if (cross(FINALE.dim)) this.sound.midnight();
     if (cross(FINALE.dim + FINALE.fly)) this.sound.carillon();
     if (!f.running && this.cinema !== 'off') this.cinema = 'off';
@@ -854,6 +902,10 @@ export class Salon {
     }
     this.piano.update(dt);
     this.feel(l > 0.05);
+    if (this.photo.open && pl.body) {
+      const b = pl.body, c = this.camera.camera.position; b.stance = this.photo.stance; (b.gaze ??= new THREE.Vector3()).copy(c);
+      if (b.stance !== 'libre' && this.mode === 'free') pl.turn(Math.atan2(c.x - p.x, c.z - p.z), dt, 5);
+    }
     pl.setPose(pose, speed);
     pl.root.position.set(p.x, p.y, p.z);
     pl.update(dt);
@@ -895,6 +947,7 @@ export class Salon {
     if (this.mode !== 'free') { this.hideCat(); return; }
     // on lui écrit : la bulle reste ouverte, quoi qu'il se passe autour
     if (this.bubble.open && this.bubble.typing && !this.ui.busy) { this.showCat(); this.follow(); return; }
+    if (this.photo.open) { if (this.ui.shown) this.ui.hide(); this.hideCat(); this.tree.mark(null, t); return; }
     if (this.drawing.board) { if (this.ui.shown && !this.ui.busy) this.ui.hide(); this.hideCat(); return; }
     if (this.snowman.state.roll && !this.ui.busy) { this.hideCat(); this.ui.show(this.snowman.rollPanel()); return; }
     const c = this.near.update(dt, p.x, p.z, fx, fz, this.ui.busy || this.close || this.chat !== null || this.kitchen.view !== null);
