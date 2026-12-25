@@ -1,0 +1,19 @@
+{
+  "name": "entre-nous",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Entre nous — discussion privée et autonome de Naïma et Yann (Cloudflare Worker + D1)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --check src/index.js && node --check src/auth.js && node --check src/db.js && node --check src/temps.js && node --check src/securite.js && node --check src/personnages.js && node --check src/env-local.js && node --check src/generateur.js && node --check src/fournisseurs/gemini.js && node --check src/fournisseurs/openrouter.js && node --check src/ui/styles.js && node --check src/ui/page.js && node --check src/ui/index.js && node --check scripts/build.mjs && node --check scripts/local-preview.mjs && node --check scripts/lancer-autonome.mjs && node --check scripts/test-etape1.mjs",
+    "test": "node scripts/test-etape1.mjs",
+    "preview": "node scripts/local-preview.mjs",
+    "autonome": "node scripts/lancer-autonome.mjs",
+    "wrangler:dev": "npx wrangler dev --ip 0.0.0.0 --port 8788 --local",
+    "wrangler:dry-run": "npm run build && npx wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

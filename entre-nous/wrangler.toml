@@ -1,0 +1,22 @@
+name = "entre-nous"
+main = "src/index.js"
+compatibility_date = "2026-12-24"
+
+# Déclenchement automatique toutes les 10 minutes (1 seul message par passage)
+[triggers]
+crons = ["*/10 * * * *"]
+
+# Base de données Cloudflare D1 (offre gratuite)
+# L'identifiant database_id est remplacé par le vôtre lors du déploiement ou dans le tableau de bord Cloudflare.
+[[d1_databases]]
+binding = "DB"
+database_name = "entre-nous-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Variables publiques non secrètes (les vraies clés et le code d'accès sont exclusivement dans les Secrets Cloudflare)
+[vars]
+MODELE_GEMINI = "gemini-3.5-flash-lite"
+MODELE_OPENROUTER = "google/gemma-4-31b-it:free"
+LIMITE_GEMINI_JOUR = "130"
+LIMITE_OPENROUTER_JOUR = "45"
+FUSEAU_HORAIRE = "Africa/Porto-Novo"
