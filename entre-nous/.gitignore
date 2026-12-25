@@ -4,7 +4,7 @@ node_modules/
 .dev.vars.*
 .env
 .env.*
-data/
+/data/
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal

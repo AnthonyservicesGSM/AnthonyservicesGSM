@@ -1,0 +1,83 @@
+# « Entre nous » : un message toutes les 10 minutes, puis mise en ligne de la page.
+# Les clés sont lues dans les secrets GitHub (jamais écrites dans le code).
+name: Entre nous
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'scripts/**'
+      - 'src/**'
+      - '.github/workflows/entre-nous.yml'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: entre-nous
+  cancel-in-progress: false
+
+jobs:
+  tour:
+    name: Faire parler Naïma et Yann
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tester le code
+        run: node scripts/test-github.mjs
+
+      - name: Écrire le prochain message
+        env:
+          CLE_GEMINI: ${{ secrets.CLE_GEMINI }}
+          CLE_OPENROUTER: ${{ secrets.CLE_OPENROUTER }}
+          LIMITE_GEMINI_JOUR: '130'
+          LIMITE_OPENROUTER_JOUR: '45'
+          MODELE_GEMINI: 'gemini-3.5-flash-lite'
+          MODELE_OPENROUTER: 'google/gemma-4-31b-it:free'
+        run: node scripts/tour-github.mjs
+
+      - name: Enregistrer la conversation
+        run: |
+          git config user.name "entre-nous-bot"
+          git config user.email "entre-nous-bot@users.noreply.github.com"
+          git add public/data/conversation.json
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau à enregistrer."
+          else
+            git commit -m "Entre nous : nouveau tour de discussion"
+            git push
+          fi
+
+  publier:
+    name: Mettre la page en ligne
+    needs: tour
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - id: deploiement
+        uses: actions/deploy-pages@v4

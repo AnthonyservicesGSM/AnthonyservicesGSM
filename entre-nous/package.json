@@ -11,7 +11,9 @@
     "preview": "node scripts/local-preview.mjs",
     "autonome": "node scripts/lancer-autonome.mjs",
     "wrangler:dev": "npx wrangler dev --ip 0.0.0.0 --port 8788 --local",
-    "wrangler:dry-run": "npm run build && npx wrangler deploy --dry-run"
+    "wrangler:dry-run": "npm run build && npx wrangler deploy --dry-run",
+    "test:github": "node scripts/test-github.mjs",
+    "tour": "node scripts/tour-github.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.177.0"
